@@ -1,0 +1,7 @@
+scene,footprint_m,signal_photons,ground_photons,noise_rate_hz,threshold,p_detect_ground,false_alarms_per_gate,range_precision_m
+"night, bare ground",22.7,2694.3,2694.3,1e+03,1,1.0,0.002,0.019
+"day (sun 30 deg), bare ground",22.7,2694.3,2694.3,4.43e+08,20,1.0,0.0048,0.019
+"night, 95% canopy",22.7,2694.3,134.7,1e+03,1,1.0,0.002,0.086
+"day, 95% canopy",22.7,2694.3,134.7,4.43e+08,20,1.0,0.0048,0.086
+"night, 20 deg slope",22.7,2694.3,2694.3,1e+03,1,1.0,0.002,2.064
+"day, dark ground (rho=0.1)",22.7,673.6,673.6,1.11e+08,10,1.0,0.0018,0.038

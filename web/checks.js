@@ -1,0 +1,169 @@
+/* BHU-NETRA simulator: validation checks.
+ * Used by the Validation tab and by `node web/check.js`.
+ * Each check compares the browser code with a published value, with physics,
+ * or with the Python package (reference.js).
+ */
+(function (root) {
+  'use strict';
+  function build(B, REF) {
+    const rel = (a, b) => Math.abs(a - b) / Math.max(Math.abs(b), 1e-300);
+    const fmt = (v, d) => (typeof v === 'number' ? (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(d === undefined ? 3 : d) : +v.toFixed(d === undefined ? 4 : d)) : String(v));
+    const close = (got, exp, tol) => ({ got: fmt(got), expected: fmt(exp), pass: rel(got, exp) <= tol });
+    const checks = [];
+    const add = (group, name, source, run, heavy) => checks.push({ group, name, source, run, heavy: !!heavy });
+
+    // ------------------------------------------------ published values
+    add('Published', 'Hancock et al. Table 3: all 20 cells (satellites)', 'Hancock et al. 2021, Table 3', () => {
+      const t = B.table3();
+      const bad = Object.keys(B.HANCOCK_TABLE3).filter((k) => t[k] !== B.HANCOCK_TABLE3[k]);
+      return { got: (20 - bad.length) + ' / 20 exact', expected: '20 / 20', pass: bad.length === 0 };
+    });
+    add('Published', 'Shot energy from eq. 2.1 (mJ)', 'Hancock: about 5 mJ (GEDI)', () =>
+      close(B.energyPerShot(B.PLATFORM_DEFAULT) * 1e3, 5.0, 0.01));
+    add('Published', 'Swath at 30 m resolution (m)', 'Hancock: 300 m', () => close(B.swathWidth(B.HANCOCK_REFERENCE, 30), 300, 0.005));
+    add('Published', 'Finest resolution r_min (m)', 'Hancock: about 3 m', () => close(B.minResolution(B.HANCOCK_REFERENCE), 3.0, 0.05));
+    add('Published', 'Cloud-free overpasses needed (80 %, 55 % cloud)', 'Hancock eq. 2.7: 2.69', () => close(B.overpassesNeeded(0.8, 0.55), 2.69, 0.002));
+    add('Published', 'Photons in 0.281 fJ at 1064 nm', 'Hancock Table 2: 1505', () => close(0.281e-15 / B.photonEnergy(1064e-9), 1505, 0.001));
+    add('Published', 'Round trip from 500 km (ms)', 'Deck worked example: 3.3 ms', () => close(B.timeFromRange(500e3) * 1e3, 3.3356, 0.001));
+    add('Published', 'Range per ns of timing (cm)', 'Deck worked example: 15 cm', () => close(B.rangeFromTime(1e-9) * 100, 15.0, 0.002));
+    add('Published', 'Ground shift for 1 arc-second at 500 km (m)', 'Deck worked example: 2.4 m', () => close(500e3 * B.ARCSEC, 2.424, 0.001));
+
+    // ------------------------------------------------ physics
+    add('Physics', 'Sun-synchronous inclination at 405 km (deg)', 'Standard result: about 97.0', () => close(B.sunSynchronousInclination(405e3), 97.0, 0.002));
+    add('Physics', 'One satellite: measured coverage vs analytic', 'Swath / cos(azimuth) per crossing', () => {
+      const o = B.orbit(405e3, 60, 0, 0), lat = 20, sw = 299.5, dur = 30 * 86400;
+      const m = B.latitudeMultiplicity([o], lat, sw, dur);
+      const { lon, cosAz } = B.latitudeCrossings(o, lat, dur);
+      const circ = 2 * Math.PI * B.R_EARTH_MEAN * Math.cos(lat * B.D2R);
+      let s = 0; for (let k = 0; k < m.length; k++) s += m[k];
+      return close(s / m.length, lon.length * sw / cosAz / circ, 0.005);
+    });
+    add('Physics', 'Duty fraction over India: formula vs flying the orbit', 'Analytic vs simulated', () => {
+      const r = B.REGIONS.india, rng = B.makeRng(3);
+      let sim = 0;
+      for (let k = 0; k < 4; k++) sim += B.fractionOfTimeInBox(B.orbit(405e3, 38, rng.uniform(0, 360), rng.uniform(0, 360)), r.lat, r.lon, 60 * 86400, 10) / 4;
+      return close(sim, B.dutyFraction(r, 405e3, 38), 0.05);
+    }, true);
+    add('Physics', 'Random overlap: Poisson model vs orbit simulation', 'P = 1 - exp(-N(1-c))', () => {
+      const rng = B.makeRng(11);
+      let p = 0, n = 0;
+      for (let k = 0; k < 4; k++) {
+        const st = B.cloudFreeStats(B.latitudeMultiplicity(B.randomConstellation(12, 405e3, 70, rng), 10, 299.5, 365.25 * 86400, 0, 'ascending'), 0.55);
+        p += st.p / 4; n += st.looks / 4;
+      }
+      return close(p, 1 - Math.exp(-n * 0.45), 0.03);
+    }, true);
+    add('Physics', 'Link budget: haze of optical depth 1 costs exp(-2)', 'Two-way Beer-Lambert', () => {
+      const s = B.SENSOR_DEFAULT;
+      return close(B.signalPhotons(s, Object.assign({}, B.SCENE_DEFAULT, { cloud_optical_depth: 1 })) / B.signalPhotons(s, B.SCENE_DEFAULT), Math.exp(-2), 1e-12);
+    });
+    add('Physics', 'Geolocation: Monte Carlo height error vs budget (10 deg slope)', 'Error propagation', () => {
+      const mc = B.monteCarloErrors(20, 78, 500e3, { sigma_time_s: 1e-9, sigma_pointing_rad: B.ARCSEC, sigma_position_m: 0.05, slope_deg: 10, n: 20000 });
+      return close(mc.up_m, B.errorBudget(500e3, 0.15, B.ARCSEC, 0.05, 10).vertical_m, 0.08);
+    }, true);
+    add('Physics', 'Hidden targets: false alarms match the chosen rate (5 %)', 'CFAR calibration', () => {
+      const sc = B.HIDDEN_SCENE, s = B.SAMPLING;
+      const thr = B.cfarThreshold(sc, s, 0.05, B.makeRng(21), 800);
+      const rng = B.makeRng(22);
+      let fa = 0; for (let k = 0; k < 800; k++) fa += B.simulateTile(sc, s, null, rng).stats.z_max > thr ? 1 : 0;
+      fa /= 800;
+      return { got: fmt(fa, 3), expected: '0.05 (0.03 to 0.075)', pass: fa > 0.03 && fa < 0.075 };
+    }, true);
+    add('Physics', 'Hidden targets: Poisson sampler mean and variance', 'Poisson: mean = variance', () => {
+      const rng = B.makeRng(5);
+      let ok = true; const out = [];
+      for (const mu of [3, 80]) {
+        let s1 = 0, s2 = 0; const n = 40000;
+        for (let k = 0; k < n; k++) { const v = rng.poisson(mu); s1 += v; s2 += v * v; }
+        const m = s1 / n, v = s2 / n - m * m;
+        out.push(m.toFixed(2) + '/' + v.toFixed(1));
+        ok = ok && rel(m, mu) < 0.02 && rel(v, mu) < 0.05;
+      }
+      return { got: out.join(', '), expected: '3/3, 80/80', pass: ok };
+    });
+
+    // ------------------------------------------------ same numbers as Python
+    if (REF) {
+      const H = REF.hancock;
+      add('Python parity', 'Shot energy, swaths, r_min, pulse rate', 'bhunetra.hancock', () => {
+        const pairs = [[B.energyPerShot(B.PLATFORM_DEFAULT), H.energy_per_shot_eq21], [B.minResolution(B.HANCOCK_REFERENCE), H.min_resolution],
+          [B.prrSingleTrack(30, 405e3), H.prr_30m], [B.passesPerYear(405e3, 1), H.passes_per_year_1],
+          [B.latitudeCircumference(0), H.lat_circ_0], [B.latitudeCircumference(38), H.lat_circ_38],
+          [B.overpassesNeededRandom(0.8, 0.55), H.overpasses_random]]
+          .concat([5, 10, 20, 30].map((r) => [B.swathWidth(B.HANCOCK_REFERENCE, r), H.swath[r]]));
+        const worst = Math.max(...pairs.map(([a, b]) => rel(a, b)));
+        return { got: 'worst difference ' + worst.toExponential(1), expected: '< 1e-12', pass: worst < 1e-12 };
+      });
+      add('Python parity', 'Global sizing with random overlap (1-year map)', 'bhunetra.hancock', () => {
+        const got = [5, 10, 20, 30].map((r) => B.bestConstellation(B.swathWidth(B.HANCOCK_REFERENCE, r), 1, { passes_per_orbit: 1, overlap: 'random' }).total);
+        const exp = [5, 10, 20, 30].map((r) => H.globe_random_1yr[r]);
+        return { got: got.join(', '), expected: exp.join(', '), pass: got.join() === exp.join() };
+      });
+      add('Python parity', 'Regional sizing: India, northern hemisphere, 30°S–30°N', 'bhunetra.regional', () => {
+        const got = [], exp = [];
+        for (const c of REF.regional) {
+          const r = B.sizeRegion(B.HANCOCK_REFERENCE, c.res, c.years, { region: B.REGIONS[c.region], overlap: c.overlap, peak_power_ratio: c.boost });
+          got.push(r.satellites + '@' + r.inclination_deg); exp.push(c.satellites + '@' + c.inclination_deg);
+        }
+        return { got: got.join(', '), expected: exp.join(', '), pass: got.join() === exp.join() };
+      });
+      add('Python parity', 'Duty fraction over India at 38 deg', 'bhunetra.regional', () => close(B.dutyFraction(B.REGIONS.india, 405e3, 38), REF.duty_india_38, 1e-12));
+      add('Python parity', 'Share of the Earth inside the India box', 'bhunetra.regional', () => close(B.areaFraction(B.REGIONS.india), REF.area_india, 1e-12));
+      add('Python parity', 'Ground track at 4 times', 'bhunetra.orbit', () => {
+        const o = B.orbit(405e3, 51.6, 30, 10);
+        let worst = 0;
+        [0, 1000, 5000, 86400].forEach((t, i) => { const g = B.groundTrack(o, t); worst = Math.max(worst, Math.abs(g[0] - REF.ground_track[i][0]), Math.abs(g[1] - REF.ground_track[i][1])); });
+        return { got: 'worst ' + worst.toExponential(1) + ' deg', expected: '< 1e-9 deg', pass: worst < 1e-9 };
+      });
+      add('Python parity', 'Walker 12/4/1 coverage at 20 deg N, 30 days', 'bhunetra.orbit', () => {
+        const m = B.latitudeMultiplicity(B.walker(12, 4, 1, 405e3, 60), 20, 299.5, 30 * 86400);
+        const st = B.cloudFreeStats(m, 0.55);
+        return { got: st.looks.toFixed(6) + ' looks', expected: REF.walker_multiplicity.mean.toFixed(6), pass: m.length === REF.walker_multiplicity.n_bins && rel(st.looks, REF.walker_multiplicity.mean) < 1e-6 };
+      });
+      add('Python parity', 'Link budget, 4 scenes, 7 outputs each', 'bhunetra.linkbudget', () => {
+        const sc = { night: {}, day30: { sun_zenith_deg: 30 }, canopy_slope: { canopy_cover: 0.6, slope_deg: 10, sun_zenith_deg: 60 }, haze: { cloud_optical_depth: 0.5 } };
+        let worst = 0;
+        for (const k of Object.keys(sc)) {
+          const b = B.linkBudget(B.SENSOR_DEFAULT, Object.assign({}, B.SCENE_DEFAULT, sc[k]));
+          for (const f of Object.keys(REF.link[k])) worst = Math.max(worst, rel(b[f], REF.link[k][f]));
+        }
+        return { got: 'worst difference ' + worst.toExponential(1), expected: '< 1e-9', pass: worst < 1e-9 };
+      });
+      add('Python parity', 'Beam sensitivity, night and day', 'bhunetra.linkbudget', () => {
+        const n = B.beamSensitivity(B.SENSOR_DEFAULT, B.SCENE_DEFAULT), d = B.beamSensitivity(B.SENSOR_DEFAULT, Object.assign({}, B.SCENE_DEFAULT, { sun_zenith_deg: 30 }));
+        return { got: (100 * n).toFixed(2) + ' %, ' + (100 * d).toFixed(2) + ' %', expected: (100 * REF.beam_sensitivity.night).toFixed(2) + ' %, ' + (100 * REF.beam_sensitivity.day30).toFixed(2) + ' %',
+          pass: rel(n, REF.beam_sensitivity.night) < 1e-9 && rel(d, REF.beam_sensitivity.day30) < 1e-9 };
+      });
+      add('Python parity', 'Geolocation error budget, 3 slopes', 'bhunetra.geolocation', () => {
+        let worst = 0;
+        for (const r of REF.error_budget) { const g = B.errorBudget(500e3, 0.15, B.ARCSEC, 0.05, r.slope); worst = Math.max(worst, rel(g.horizontal_m, r.horizontal_m), rel(g.vertical_m, r.vertical_m)); }
+        return { got: 'worst difference ' + worst.toExponential(1), expected: '< 1e-12', pass: worst < 1e-12 };
+      });
+      add('Python parity', 'Geolocation Monte Carlo (different random numbers)', 'bhunetra.geolocation', () => {
+        const mc = B.monteCarloErrors(20, 78, 500e3, { sigma_time_s: 1e-9, sigma_pointing_rad: B.ARCSEC, sigma_position_m: 0.05, slope_deg: 10, n: 20000, seed: 4 });
+        return { got: mc.up_m.toFixed(3) + ' m', expected: REF.monte_carlo_10deg.up.toFixed(3) + ' m (within 5 %)', pass: rel(mc.up_m, REF.monte_carlo_10deg.up) < 0.05 };
+      }, true);
+      add('Python parity', 'Hidden targets: footprint on target, expected counts', 'bhunetra.hidden', () => {
+        const R = REF.hidden, sc = B.HIDDEN_SCENE, s = B.SAMPLING, t = B.HIDDEN_TARGET;
+        const xy = [[30, 30], [33, 28], [40, 30]];
+        let worst = 0;
+        xy.forEach(([x, y], i) => {
+          const f = B.targetFraction(x, y, [30, 30], t, s.footprint_m);
+          worst = Math.max(worst, rel(f, R.target_fraction[i]), rel(B.expectedBandCount(sc, s, f, sc.understory_fraction, 0, t), R.expected_with_target[i]));
+        });
+        worst = Math.max(worst, rel(B.expectedBandCount(sc, s, 0, sc.understory_fraction, 0, null), R.expected_clutter), rel(B.clutterSd(sc, s), R.clutter_sd));
+        return { got: 'worst difference ' + worst.toExponential(1), expected: '< 1e-9', pass: worst < 1e-9 };
+      });
+      add('Python parity', 'Hidden targets: smallest detectable (default scene)', 'bhunetra.hidden (Monte Carlo)', () => {
+        const r = B.smallestDetectable(B.HIDDEN_SCENE, B.SAMPLING, { n_tiles: 300, seed: 7 });
+        const p6 = r.pd[6], q6 = REF.hidden.pd_default['6'];
+        return { got: r.side + ' m (Pd at 6 m: ' + (p6 === undefined ? 'n/a' : p6.toFixed(2)) + ')', expected: REF.hidden.smallest_default + ' m (Pd at 6 m: ' + q6.toFixed(2) + ')',
+          pass: r.side === REF.hidden.smallest_default && (p6 === undefined || Math.abs(p6 - q6) < 0.08) };
+      }, true);
+    }
+    return checks;
+  }
+  const api = { build };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.BHU_CHECKS = api;
+})(typeof window !== 'undefined' ? window : globalThis);
