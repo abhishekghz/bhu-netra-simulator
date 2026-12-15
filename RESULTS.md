@@ -30,6 +30,11 @@ To check the sizing, a 20 km square at India's hardest latitude (8° N) was
 simulated with per-pass clouds. 76 % of it was mapped cloud-free in one year,
 against the 80 % target.
 
+Mapping season (India, 30 m, every year): all year at 55 % cloud needs 51
+satellites; the dry season only (Nov to Mar, about 25 % cloud) needs 73; the
+monsoon only needs 273. Flying the 51 satellites on evenly spaced orbit planes
+gives an 88 % cloud-free chance instead of 79 % on random orbits.
+
 ## RQ2: how accurate each point is
 
 | Quantity | Value |
@@ -51,6 +56,52 @@ Scene: forest with 70 % canopy cover, a 10 m footprint and 10 m shot spacing.
 | Smallest square target found 90 % of the time | **8 m** (about the shot spacing) |
 | 6 × 2.5 m vehicle, found per cloud-free look | about 20 % |
 | On that vehicle: AI classifier F1 vs CFAR detector F1 | 0.56 vs 0.33 |
+
+## Terrain map of a real site
+
+Laser from RQ2, one shot every 30 m, 80 % of the site cloud-free:
+
+| Site | LiDAR terrain, where measured | with cloud gaps filled | today's free DEM (GLO-30) |
+|---|---|---|---|
+| Kosi floodplain near Darbhanga | ± 0.36 m | ± 0.51 m | ± 2.67 m |
+| Ghaghara near Bahraich | ± 0.32 m | ± 0.72 m | ± 2.00 m |
+| Brahmaputra at Majuli | ± 0.29 m | ± 0.78 m | ± 1.85 m |
+
+Real data: the free DEM sits 2.5 to 4.9 m above the ground under trees that are
+6.7 to 8.5 m tall (Meta/WRI 1 m canopy map). It maps tree tops, not ground.
+
+![Terrain](results/screenshots/tab_terrain.png)
+
+## Flood
+
+River up 2 m. Match of the flooded area with the truth (1 = perfect):
+
+| Site | LiDAR terrain | free DEM |
+|---|---|---|
+| Kosi | **0.90** | 0.63 |
+| Ghaghara | 0.85 | 0.59 |
+| Majuli | 0.84 | 0.59 |
+
+A model trained on past floods lifts the free DEM to 0.81 on the Kosi site;
+the LiDAR terrain stays at 0.90.
+
+![Flood](results/screenshots/tab_flood.png)
+
+## Drone: what is under the trees
+
+50 points per m², 60 % tree cover, half the vehicles under camouflage nets,
+trained on 20 plots and tested on 10 new ones:
+
+| Quantity | Value |
+|---|---|
+| Objects found | 84 % |
+| Named correctly, of those found | 97 % |
+| Vehicles found and named | 100 % |
+| People found | 35 % (most hide under dense crowns) |
+
+![Drone](results/screenshots/tab_drone.png)
+
+![Trees hidden](results/screenshots/drone_trees_hidden.png)
 
 ## Mission view: from a region to a found target
 
@@ -106,19 +157,6 @@ the top as 2.5 m. The true object is 6 × 2.5 × 2.5 m.
 ![Mission summary](results/screenshots/india_mission_summary.png)
 
 ![Map filling in through clouds](results/screenshots/india_map_fill.png)
-
-Flood use case on a synthetic floodplain:
-
-- **True terrain:** the village floods only when the river rises above 3.1 m.
-- **30 m LiDAR terrain model:** says 1.7 m. Averaging over 30 m cells lowers
-  the embankment.
-- **Today's free terrain model (30 m, ± 3 m):** floods the village even at
-  normal river level.
-
-At a river level of 1.5 m, the flooded area overlaps the truth with IoU 0.95
-for the LiDAR model, against 0.25 for the free model.
-
-![Flood](results/screenshots/india_flood.png)
 
 ### The other tabs
 

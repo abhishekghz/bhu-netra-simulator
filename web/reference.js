@@ -228,5 +228,38 @@ globalThis.BHU_REF = {
    "8": 0.97
   },
   "threshold_default": 6.527948834970267
+ },
+ "flood": {
+  "darbhanga": {
+   "cells": [
+    20161,
+    31268,
+    35761
+   ],
+   "channel": 577,
+   "mean_hand": 1.3178279999999998
+  },
+  "bahraich": {
+   "cells": [
+    17848,
+    28026,
+    32538
+   ],
+   "channel": 628,
+   "mean_hand": 1.8030302499999997
+  },
+  "majuli": {
+   "cells": [
+    21309,
+    28344,
+    31927
+   ],
+   "channel": 551,
+   "mean_hand": 1.485982
+  }
+ },
+ "drone": {
+  "accuracy": 0.9253731343283582,
+  "found": 0.8375
  }
 };

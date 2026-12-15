@@ -1,5 +1,5 @@
 %BHUNETRA_DEMO  Call the BHU-NETRA Python simulator from MATLAB.
-%   Needs MATLAB R2022a or later and Python 3.9+ with numpy installed.
+%   Needs MATLAB R2022a or later and Python 3.9+ with numpy and scipy installed.
 %   Run once:  pyenv('Version', '/path/to/python')   (check with: pyenv)
 %   Then run this script from the simulator/matlab folder.
 %   Not yet tested in MATLAB here; please report any error.
@@ -13,6 +13,8 @@ RG = py.importlib.import_module('bhunetra.regional');
 L  = py.importlib.import_module('bhunetra.linkbudget');
 G  = py.importlib.import_module('bhunetra.geolocation');
 E  = py.importlib.import_module('bhunetra.hidden');
+TR = py.importlib.import_module('bhunetra.terrain');
+DR = py.importlib.import_module('bhunetra.drone');
 
 %% RQ1: satellites for a 30 m map, refreshed every year
 p = H.HANCOCK_REFERENCE;
@@ -42,3 +44,19 @@ fprintf('Ground found: %.1f %%, height error (1 sigma): %.2f m\n', ...
 s = E.Sampling(pyargs('footprint_m', 10, 'spacing_m', 10));
 out = E.smallest_detectable(E.HiddenScene(), s, pyargs('n_tiles', int32(150)));
 fprintf('Smallest detectable square target: %g m\n', double(out{1}));
+
+%% Terrain and flood: a real site (Kosi floodplain near Darbhanga)
+site = TR.load_site('darbhanga');
+ground = double(site.get('ground'));            % 200 x 200, 30 m grid, m above the local base
+h = TR.hand(site.get('ground'), site.get('res'));   % height above the nearest river channel
+hand = double(h.get('hand'));
+figure; imagesc(flipud(ground)); axis image; colorbar; title('Ground height (m), Kosi floodplain')
+figure; imagesc(flipud(hand < 2)); axis image; title('Under water when the river rises 2 m')
+fprintf('Flooded at +2 m: %.1f km2\n', nnz(hand < 2) * 30 * 30 / 1e6);
+
+%% Drone: what is under the trees (Tier-2 recognition)
+r = DR.run_atr(pyargs('density', 50, 'cover', 0.6, 'closure', 0.8));
+conf = double(r.get('confusion'));              % rows: vehicle, tent, person, bush; last column: not found
+fprintf('Objects found: %.0f %%, named correctly: %.0f %%\n', 100 * double(r.get('found')), 100 * double(r.get('accuracy')));
+disp(array2table(conf, 'RowNames', {'vehicle', 'tent', 'person', 'bush'}, ...
+     'VariableNames', {'vehicle', 'tent', 'person', 'bush', 'not_found'}));

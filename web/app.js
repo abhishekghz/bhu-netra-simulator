@@ -22,7 +22,8 @@
         F('a_lat0', 'South edge', '°N', 8, { show: () => S.a_region === 'custom' }), F('a_lat1', 'North edge', '°N', 37.1, { show: () => S.a_region === 'custom' }),
         F('a_lon0', 'West edge', '°E', 68.1, { show: () => S.a_region === 'custom' }), F('a_lon1', 'East edge', '°E', 97.4, { show: () => S.a_region === 'custom' }),
         F('a_res', 'Map resolution', 'm', 30, { min: 1 }), F('a_years', 'New map every', 'years', 1, { min: 0.05 }),
-        F('a_cloud', 'Cloud cover', '%', 55, { min: 0, max: 99 }), F('a_pobs', 'Cloud-free chance wanted', '%', 80, { min: 1, max: 99.9 }),
+        SEL('a_season', 'Map in which season', 'all', [['all', 'All year'], ['dry', 'Dry season only, Nov to Mar (about 25 % cloud over India)'], ['monsoon', 'Monsoon only, Jun to Sep (about 75 % cloud)']], { wide: true }),
+        F('a_cloud', 'Cloud cover', '%', 55, { min: 0, max: 99, show: () => S.a_season === 'all' }), F('a_pobs', 'Cloud-free chance wanted', '%', 80, { min: 1, max: 99.9 }),
         SEL('a_overlap', 'Swath overlap model', 'random', [['random', 'Random overlap (real orbits)'], ['none', 'No overlap (Hancock 2021)']], { wide: true }),
         SEL('a_ppo', 'Useful passes per orbit', '1', [['1', '1 (night only)'], ['2', '2 (day and night)']], { wide: true }),
       ] },
@@ -108,8 +109,10 @@
   const DEFAULTS = {};
   const FIELDS = {};
   for (const k of Object.keys(FORMS)) for (const g of FORMS[k]) for (const f of g.fields) { DEFAULTS[f.id] = f.value; FIELDS[f.id] = f; }
-  Object.assign(DEFAULTS, { u_window: '1.5', u_time: 100, u_level: 1.5, u_cres: 30, u_csig: 3, // Mission view tab
-    u_view: 'globe', u_sitemode: 'auto', u_slat: 22.3, u_slon: 80.6, u_point: 5 });
+  Object.assign(DEFAULTS, { u_window: '1.5', u_time: 100, // Mission view tab
+    u_view: 'globe', u_sitemode: 'auto', u_slat: 22.3, u_slon: 80.6, u_point: 5,
+    t_site: 'darbhanga', t_res: '30', t_closure: 90, t_clear: 80, t_free: 1.5, q_density: 50, q_cover: 60, q_closure: 80, q_nets: 50, q_hide: false, a_layout: 'random', // Terrain tab
+    f_stage: 2, f_rate: 0.25, f_model: 'physics', f_time: 100 }); // Flood tab
   const KEY = 'bhunetra.inputs.v2';
   let S = Object.assign({}, DEFAULTS);
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* storage unavailable */ }
@@ -231,8 +234,13 @@
     return { output_power_w: S.a_power, telescope_area_m2: S.a_area, detector_efficiency: S.a_q, altitude_m: S.a_alt * 1e3,
       reflectance: S.a_rho, transmittance: S.a_tau, detected_energy_j: S.a_edet * 1e-15, shot_energy_j: S.a_emode === 'fixed' ? S.a_eshot * 1e-3 : null };
   }
-  function sizeA(p, res, years) {
-    const common = { p_obs: S.a_pobs / 100, cloud_fraction: S.a_cloud / 100, passes_per_orbit: +S.a_ppo };
+  // mapping season: the cloud cover in that season, and the share of each year spent mapping
+  const SEASONS = { all: null, dry: { cloud: 25, months: 5 }, monsoon: { cloud: 75, months: 4 } };
+  const cloudA = () => (SEASONS[S.a_season] ? SEASONS[S.a_season].cloud : S.a_cloud);
+  const seasonFrac = () => (SEASONS[S.a_season] ? SEASONS[S.a_season].months / 12 : 1);
+  function sizeA(p, res, yearsIn) {
+    const years = yearsIn * seasonFrac();
+    const common = { p_obs: S.a_pobs / 100, cloud_fraction: cloudA() / 100, passes_per_orbit: +S.a_ppo };
     const sw = B.swathWidth(p, res);
     if (S.a_region === 'globe') {
       const c = B.bestConstellation(sw, years, Object.assign({ altitude_m: p.altitude_m, overlap: S.a_overlap }, common));
@@ -268,7 +276,7 @@
       ['Energy per shot', nf(e * 1e3, 3) + ' mJ'], ['Pulse rate for one track', nf(B.prrSingleTrack(S.a_res, p.altitude_m), 0) + ' Hz'],
       ['Swath (continuous)', nf(B.swathWidth(p, S.a_res), 1) + ' m'], ['Finest resolution, r_min', nf(rmin, 2) + ' m'],
       ['Orbit period', nf(B.orbitPeriod(p.altitude_m) / 60, 1) + ' min'], ['Useful passes per satellite per year', nf(ppy, 0)],
-      ['Looks needed per point', r ? nf(r.overpasses, 2) : '–'], ['Share of the Earth\'s surface mapped', nf(share * 100, share < 0.01 ? 2 : 1) + ' %'],
+      ['Looks needed per point', r ? nf(r.overpasses, 2) : '–'], ['Cloud cover used', nf(cloudA(), 0) + ' %' + (seasonFrac() < 1 ? `, mapping ${nf(seasonFrac() * 12, 0)} months a year` : '')], ['Share of the Earth\'s surface mapped', nf(share * 100, share < 0.01 ? 2 : 1) + ' %'],
     ];
     if (r && S.a_region !== 'globe') rows.push(['Hardest latitude', nf(r.hardest_lat, 1) + '°'], ['Time over the region', nf(r.duty_fraction * 100, 1) + ' %'], ['Swath gain from firing only there', '× ' + nf(r.boost, 2)], ['Effective swath', nf(r.swath_m, 1) + ' m']);
     $('a_tab').innerHTML = '<tbody>' + rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join('') + '</tbody>';
@@ -290,27 +298,27 @@
   async function flyA() {
     if (!A || !A.r) return;
     const r = A.r, years = S.a_years, which = S.a_ppo === '1' ? 'ascending' : 'both';
-    const dur = years * 365.25 * 86400;
-    const orbits = (rng) => r.n_polar
-      ? B.randomConstellation(r.n_polar, A.p.altitude_m, 90, rng).concat(B.randomConstellation(r.n_inclined, A.p.altitude_m, r.inclination_deg, rng))
-      : B.randomConstellation(r.satellites, A.p.altitude_m, r.inclination_deg, rng);
+    const dur = years * seasonFrac() * 365.25 * 86400;
+    const planned = S.a_layout === 'planned', nRuns = planned ? 1 : 3;
+    const shell = (n, inc, rng) => (planned ? B.walker(n, n, 1, A.p.altitude_m, inc) : B.randomConstellation(n, A.p.altitude_m, inc, rng));
+    const orbits = (rng) => r.n_polar ? shell(r.n_polar, 90, rng).concat(shell(r.n_inclined, r.inclination_deg, rng)) : shell(r.satellites, r.inclination_deg, rng);
     const lat = r.n_polar ? 0 : r.hardest_lat; // a polar + inclined mix is sized at the equator
-    const work = r.satellites * dur / B.orbitPeriod(A.p.altitude_m) * (which === 'both' ? 2 : 1);
+    const work = nRuns / 3 * r.satellites * dur / B.orbitPeriod(A.p.altitude_m) * (which === 'both' ? 2 : 1);
     const out = $('a_flyout');
     if (work > 6e6) { out.innerHTML = `<p class="msg">That is about ${nf(work / 1e6, 0)} million crossings, too many for a browser. Run <code>orbit.latitude_multiplicity</code> in the Python package instead.</p>`; return; }
     $('a_fly').disabled = true;
-    out.innerHTML = '<p class="note">Flying 3 random constellations…</p>';
+    out.innerHTML = `<p class="note">Flying ${planned ? 'the planned constellation' : '3 random constellations'}…</p>`;
     await tick();
     const circ = 2 * Math.PI * B.R_EARTH_MEAN * Math.cos(lat * B.D2R);
     const nBins = Math.min(4e6, Math.ceil(circ / (r.swath_m / 10)));
     const rng = B.makeRng(42), runs = [];
-    for (let k = 0; k < 3; k++) { runs.push(B.cloudFreeStats(B.latitudeMultiplicity(orbits(rng), lat, r.swath_m, dur, nBins, which), S.a_cloud / 100)); await tick(); }
+    for (let k = 0; k < nRuns; k++) { runs.push(B.cloudFreeStats(B.latitudeMultiplicity(orbits(rng), lat, r.swath_m, dur, nBins, which), cloudA() / 100)); await tick(); }
     const mean = runs.reduce((a, x) => a + x.p, 0) / runs.length;
     const hist = runs[0].hist.map((_, i) => runs.reduce((a, x) => a + x.hist[i], 0) / runs.length);
     const target = S.a_pobs / 100;
     out.innerHTML = `<div class="big"><div class="${mean >= target - 0.01 ? 'hit' : ''}"><b>${nf(mean * 100, 1)} %</b><span>mean cloud-free chance at ${nf(lat, 1)}° (target ${nf(target * 100, 0)} %)</span></div>
       <div><b>${nf(runs.reduce((a, x) => a + x.looks, 0) / runs.length, 2)}</b><span>looks per point on average</span></div></div>
-      <p class="note">Spread between the 3 layouts: ${runs.map((x) => nf(x.p * 100, 1) + ' %').join(', ')}.</p>
+      ${planned ? '<p class="note">Planned: one satellite per orbit plane, planes evenly spaced.</p>' : `<p class="note">Spread between the 3 random layouts: ${runs.map((x) => nf(x.p * 100, 1) + ' %').join(', ')}.</p>`}
       <h3 style="margin-top:12px">Share of points by number of looks</h3>
       ${hist.slice(0, 12).map((h, i) => `<div style="display:grid;grid-template-columns:3.5em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:14px"><span>${i === 11 ? '11+' : i}</span><span style="height:12px;background:${i === 0 ? css('--accent') : css('--s2')};width:${(h * 100 / Math.max(...hist)).toFixed(1)}%"></span><span class="n">${nf(h * 100, 1)} %</span></div>`).join('')}
       <p class="note">Points with 0 looks (magenta) are the gaps that the no-overlap model ignores.</p>`;
@@ -596,13 +604,15 @@
   }
 
   // ------------------------------------------------------------------ routing and start
-  const VIEWS = ['rq1', 'rq2', 'rq3', 'usecase', 'validation', 'about'];
+  const VIEWS = ['rq1', 'rq2', 'rq3', 'terrain', 'flood', 'drone', 'usecase', 'validation', 'about'];
   function route() {
     const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'rq1';
     document.querySelectorAll('section[data-view]').forEach((s) => s.classList.toggle('on', s.dataset.view === v));
     document.querySelectorAll('nav a').forEach((a) => a.setAttribute('aria-current', a.getAttribute('href') === '#' + v ? 'page' : 'false'));
     if (v === 'validation' && !V) runV();
     if (v === 'usecase') requestAnimationFrame(() => window.BHU_USECASE.refresh());
+    if (v === 'terrain' || v === 'flood') requestAnimationFrame(() => window.BHU_TERRAIN.show(v));
+    if (v === 'drone') requestAnimationFrame(() => window.BHU_DRONE.show());
     requestAnimationFrame(() => charts.forEach((f) => f()));
   }
   window.addEventListener('hashchange', route);
@@ -610,15 +620,19 @@
 
   window.BHU_APP = {
     get A() { return A; }, get Bres() { return Bres; }, get E() { return E; },
-    S, css, nf, esc, regionObj, lineChart, save, copyText, prepCanvas, drawTop, drawSide, runE, PRESETS, sceneE, sampE, targE,
+    S, css, nf, esc, regionObj, lineChart, save, copyText, prepCanvas, cloudA, seasonFrac, drawTop, drawSide, runE, PRESETS, sceneE, sampE, targE,
     setA(patch) { Object.assign(S, patch); syncForm('a'); save(); computeA(); },
     setE(patch) { Object.assign(S, patch); syncForm('e'); save(); runE(); },
   };
   window.BHU_USECASE.init();
+  window.BHU_TERRAIN.init();
+  window.BHU_DRONE.init();
   renderForm('a'); renderForm('b'); renderForm('e');
   bindForm('a', computeA); bindForm('b', computeB); bindForm('e', () => { $('e_run').textContent = 'Run with new inputs'; });
   chart($('a_chart'), drawA); chart($('b_chart1'), drawB); chart($('e_chart'), drawE);
   $('a_fly').addEventListener('click', flyA);
+  $('a_layout').value = S.a_layout;
+  $('a_layout').addEventListener('change', (ev) => { S.a_layout = ev.target.value; save(); $('a_flyout').innerHTML = ''; });
   $('b_mc').addEventListener('click', mcB);
   $('e_run').addEventListener('click', runE);
   $('e_heat').addEventListener('click', heatE);

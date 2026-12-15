@@ -83,6 +83,67 @@
     });
 
     // ------------------------------------------------ same numbers as Python
+    // ------------------------------------------------ terrain and flood (Modules C and D)
+    if (B.priorityFlood) {
+      const bowl = (n) => { const z = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.hypot(i - (n - 1) / 2, j - (n - 1) / 2); z[j * n + i] = r < 8 ? r * 0.1 : 5; } return z; };
+      add('Physics', 'Flood fill: a closed bowl fills to its rim', 'Barnes et al. 2014', () => {
+        const n = 21, P = B.priorityFlood(bowl(n), n), c = 10 * n + 10;
+        return close(P.filled[c], 5, 1e-6);
+      });
+      add('Physics', 'Height above the river on a V-shaped valley', 'HAND = slope x distance', () => {
+        const n = 61, res = 30, z = new Float32Array(n * n);
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) z[j * n + i] = 0.02 * Math.abs(i - 30) * res + 0.0001 * j * res;
+        const H = B.hand({ z, n, res }), c = 30 * n + 40; // 10 cells from the river
+        return close(H.hand[c], 0.02 * 10 * res, 0.02);
+      });
+      add('Physics', 'Ground filter: keeps ground, removes tree tops', 'Vosselman 2000', () => {
+        const L = 1200, sp = 30, x = [], y = [], low = [], tree = [], rng = B.makeRng(4);
+        for (let yy = 15; yy < L; yy += sp) for (let xx = 15; xx < L; xx += sp) { const t = rng.random() < 0.3; x.push(xx); y.push(yy); low.push(0.002 * xx + (t ? 10 : 0) + 0.05 * rng.normal()); tree.push(t); }
+        const g = B.groundFilter({ x, y, low, kind: x.map(() => 1), spacing: sp }, L, { tol: 0.65 });
+        let ok = 0; for (let k = 0; k < x.length; k++) if (!!g[k] === !tree[k]) ok++;
+        return { got: (100 * ok / x.length).toFixed(1) + ' % right', expected: 'over 99 %', pass: ok > 0.99 * x.length };
+      });
+      add('Real data', 'Free DEM sits on the trees, below their tops (3 sites)', 'GLO-30 vs Meta/WRI tree heights', () => {
+        const f = ['darbhanga', 'bahraich', 'majuli'].map((k) => B.decodeSite(k).facts);
+        return { got: f.map((v) => '+' + v.surf_over_trees.toFixed(1) + ' of ' + v.tree_height.toFixed(1) + ' m').join(', '), expected: 'between 0 and tree height',
+          pass: f.every((v) => v.surf_over_trees > 1 && v.surf_over_trees < v.tree_height) };
+      });
+      add('Physics', 'LiDAR terrain beats the free DEM (Kosi site, default laser)', 'Terrain simulation', () => {
+        const site = B.decodeSite('darbhanga'), T = B.truthTerrain(site, { seed: 1 });
+        const Li = B.lidarDem(T, { res: 30, spacing: 30, footprint: 22, sigma: 0.05, closure: 0.9, photons: 1500, threshold: 1, clear: 0.8 }, B.makeRng(5));
+        const a = B.compareDem(Li.D, T).rmseMeasured, b = B.compareDem(B.freeDem(site, 1.5, 3), T).rmse;
+        return { got: '± ' + a.toFixed(2) + ' m vs ± ' + b.toFixed(2) + ' m', expected: 'LiDAR under 0.5 m, free DEM over 1 m', pass: a < 0.5 && b > 1 };
+      });
+      if (B.runAtr) {
+        add('Physics', 'Drone: a 5 × 2 × 2 m box in the open is measured to 10 %', 'Point cloud geometry', () => {
+          const sc = { W: 20, g: { a: 0, b: 0, p: 0, q: 0 }, crowns: [], grid: { cs: 5, m: 4, cells: Array.from({ length: 16 }, () => []) },
+            objs: [{ cls: 'vehicle', x: 10, y: 10, yaw: 0.4, l: 5, w: 2, h: 2 }] };
+          const P = B.dronePoints(sc, { density: 50, closure: 0 }, B.makeRng(2)), G = B.findObjects(P, B.heightAboveGround(P, sc.W), sc.W);
+          const o = G[0], err = o ? Math.max(Math.abs(o.len - 5) / 5, Math.abs(o.wid - 2) / 2, Math.abs(o.top - 2) / 2) : 1;
+          return { got: o ? `${o.len.toFixed(2)} × ${o.wid.toFixed(2)} × ${o.top.toFixed(2)} m, ${G.length} object(s)` : 'not found', expected: '5 × 2 × 2 m, 1 object', pass: G.length === 1 && err < 0.1 };
+        });
+        add('Physics', 'Drone: no trees, dense scan: every object found', 'Simulation', () => {
+          const r = B.runAtr({ density: 50, cover: 0, closure: 0, train: 6, test: 4 });
+          return { got: (100 * r.found).toFixed(0) + ' % found, ' + (100 * r.accuracy).toFixed(0) + ' % named', expected: '100 % found, over 90 % named', pass: r.found === 1 && r.accuracy > 0.9 };
+        }, true);
+      }
+      if (REF && REF.drone && B.runAtr) add('Python parity', 'Drone recognition, default plots (different random numbers)', 'bhunetra.drone', () => {
+        const r = B.runAtr({});
+        return { got: `${(100 * r.found).toFixed(0)} % found, ${(100 * r.accuracy).toFixed(0)} % named`, expected: `${(100 * REF.drone.found).toFixed(0)} % found, ${(100 * REF.drone.accuracy).toFixed(0)} % named (within 10 points)`,
+          pass: Math.abs(r.found - REF.drone.found) < 0.1 && Math.abs(r.accuracy - REF.drone.accuracy) < 0.1 };
+      }, true);
+      if (REF && REF.flood) add('Python parity', 'Flood area at 1, 2 and 3 m on 3 real sites', 'bhunetra.terrain', () => {
+        let worst = 0;
+        for (const k of Object.keys(REF.flood)) {
+          const s = B.decodeSite(k), H = B.hand({ z: s.ground, n: s.n, res: s.res }), r = REF.flood[k];
+          [1, 2, 3].forEach((st, q) => { worst = Math.max(worst, rel(B.floodMap(H, st).reduce((a, b) => a + b, 0), r.cells[q])); });
+          let ch = 0; for (let c = 0; c < H.chan.length; c++) ch += H.chan[c];
+          worst = Math.max(worst, rel(ch, r.channel));
+        }
+        return { got: 'worst difference ' + (100 * worst).toFixed(2) + ' %', expected: '< 0.5 %', pass: worst < 0.005 };
+      });
+    }
+
     if (REF) {
       const H = REF.hancock;
       add('Python parity', 'Shot energy, swaths, r_min, pulse rate', 'bhunetra.hancock', () => {

@@ -2,11 +2,11 @@
  * region to a found target: how many satellites (RQ1), where they fly, how
  * often they pass over a site, whether the space LiDAR flags a hidden object
  * there (RQ3), and how a UAV LiDAR confirms it. Below that, the map filling in
- * through the clouds, a flood map from the terrain, and a mission summary. */
+ * through the clouds, and a mission summary. */
 {
   const B = window.BHU;
   const tick = () => new Promise((r) => setTimeout(r, 0));
-  let U = { tracks: null, fill: null, flood: null, site: null, uav: null, t: 0 };
+  let U = { tracks: null, fill: null, site: null, uav: null, t: 0 };
   let stamp = '';
 
   const app = () => window.BHU_APP;
@@ -27,7 +27,7 @@
       ['hit', nf(r.satellites, 0), `satellites for a ${nf(S.a_res)} m map of ${esc(reg)}, new every ${nf(S.a_years)} yr`],
       ['', r.n_polar ? `${r.n_polar} + ${r.n_inclined}` : `${r.inclination_deg}°`, r.n_polar ? `polar + inclined at ${r.inclination_deg}°` : (r.inclination_deg >= 90 ? 'one polar shell' : 'orbit inclination')],
       ['', nf(A.p.altitude_m / 1e3, 0) + ' km', `altitude; ${nf(r.swath_m, 0)} m wide strip mapped per pass`],
-      ['', nf(r.overpasses, 2), `looks per point needed (${nf(S.a_cloud, 0)} % cloud, ${nf(S.a_pobs, 0)} % sure)`],
+      ['', nf(r.overpasses, 2), `looks per point needed (${nf(app().cloudA(), 0)} % cloud, ${nf(S.a_pobs, 0)} % sure)`],
     ].map(([c, b, x]) => `<div class="${c}"><b>${b}</b><span>${x}</span></div>`).join('');
   }
   function bindMission() {
@@ -278,7 +278,7 @@
     const theta = Math.max(0, Math.min(30, +S.u_point || 0)) * B.D2R;
     const halfMap = A.r.swath_m / 2, halfTask = Math.max(halfMap, A.p.altitude_m * Math.tan(theta));
     const all = sitePasses(orbits, lat, lon, win, halfTask, which);
-    const rng = B.makeRng(99), c = S.a_cloud / 100;
+    const rng = B.makeRng(99), c = app().cloudA() / 100;
     for (const p of all) { p.clear = rng.random() >= c; p.map = p.d <= halfMap; }
     const map = all.filter((p) => p.map), mapClear = map.filter((p) => p.clear), taskClear = all.filter((p) => p.clear);
     // expected cloud-free looks: mapping, over the whole period; tasked, within 30 days
@@ -442,7 +442,7 @@
     const { A, S, regionObj } = app();
     if (!A || !A.r) return null;
     const r = A.r, years = S.a_years, which = S.a_ppo === '1' ? 'ascending' : 'both';
-    const dur = years * 365.25 * 86400, c = S.a_cloud / 100;
+    const dur = years * app().seasonFrac() * 365.25 * 86400, c = app().cloudA() / 100;
     const lat = r.n_polar ? 0 : r.hardest_lat;
     const reg = S.a_region === 'globe' ? { lon: [-180, 180] } : regionObj();
     const lon0 = ((reg.lon[0] + reg.lon[1]) / 2) * B.D2R;
@@ -555,147 +555,14 @@
   }
   function rgb(s) { const m = s.match(/\d+(\.\d+)?/g) || [0, 0, 0]; return [+m[0], +m[1], +m[2]]; }
 
-  // ------------------------------------------------------------ 3. flood map from the terrain
-  const FL = { L: 3000, d: 5 };
-  function riverY(x) { return 1500 + 300 * Math.sin(2 * Math.PI * x / 2000) + 60 * Math.sin(2 * Math.PI * x / 700 + 1); }
-  function riverSlope(x) { return 300 * 2 * Math.PI / 2000 * Math.cos(2 * Math.PI * x / 2000) + 60 * 2 * Math.PI / 700 * Math.cos(2 * Math.PI * x / 700 + 1); }
-  function trueTerrain() {
-    const n = FL.L / FL.d, z = new Float32Array(n * n), river = new Uint8Array(n * n);
-    const rng = B.makeRng(2024);
-    const oct = [[24, 0.18], [12, 0.1], [6, 0.06]].map(([G, a]) => { const v = []; for (let q = 0; q < (G + 1) * (G + 1); q++) v.push(rng.normal()); return { G, a, v }; });
-    const noise = (x, y) => {
-      let s = 0;
-      for (const o of oct) {
-        const gx = x / FL.L * o.G, gy = y / FL.L * o.G, ix = Math.min(o.G - 1, Math.floor(gx)), iy = Math.min(o.G - 1, Math.floor(gy)), fx = gx - ix, fy = gy - iy, W = o.G + 1;
-        s += o.a * ((o.v[iy * W + ix] * (1 - fx) + o.v[iy * W + ix + 1] * fx) * (1 - fy) + (o.v[(iy + 1) * W + ix] * (1 - fx) + o.v[(iy + 1) * W + ix + 1] * fx) * fy);
-      }
-      return s;
-    };
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      // d: distance from the river's centre line, measured across the channel
-      const x = (i + 0.5) * FL.d, y = (j + 0.5) * FL.d, yr = riverY(x), d = (y - yr) / Math.hypot(1, riverSlope(x)), ad = Math.abs(d);
-      let h = 0.4 + 0.0011 * Math.max(0, ad - 20) + noise(x, y);
-      if (ad < 20) { h -= 3 * (1 - (ad / 20) ** 2); river[j * n + i] = 1; }
-      if (d < -35 && d > -85) h += 3 * Math.cos((d + 60) / 25 * Math.PI / 2) ** 2;  // embankment on the south bank: 3 m high, 50 m at the base
-      z[j * n + i] = h;
-    }
-    return { n, z, river };
-  }
-  const VILLAGE = (() => { const pts = [], rng = B.makeRng(5); for (let k = 0; k < 14; k++) { const x = 1250 + rng.uniform(0, 500); pts.push([x, riverY(x) - 260 - rng.uniform(0, 300)]); } return pts; })();
-  function degrade(T, res, sigma, seed) {
-    const k = Math.max(1, Math.round(res / FL.d)), m = Math.ceil(T.n / k);
-    const z = new Float32Array(m * m), river = new Uint8Array(m * m), rng = B.makeRng(seed);
-    // height error: smooth over a few hundred metres (as real DEM errors are) plus a little pixel noise
-    const G = 10, W = G + 1, coarse = [];
-    for (let q = 0; q < W * W; q++) coarse.push(rng.normal());
-    const err = new Float32Array(m * m);
-    let s2 = 0;
-    for (let J = 0; J < m; J++) for (let I = 0; I < m; I++) {
-      const gx = (I + 0.5) / m * G, gy = (J + 0.5) / m * G, ix = Math.min(G - 1, Math.floor(gx)), iy = Math.min(G - 1, Math.floor(gy)), fx = gx - ix, fy = gy - iy;
-      const v = (coarse[iy * W + ix] * (1 - fx) + coarse[iy * W + ix + 1] * fx) * (1 - fy) + (coarse[(iy + 1) * W + ix] * (1 - fx) + coarse[(iy + 1) * W + ix + 1] * fx) * fy;
-      err[J * m + I] = v; s2 += v * v;
-    }
-    const norm = Math.sqrt(s2 / (m * m)) || 1;
-    for (let J = 0; J < m; J++) for (let I = 0; I < m; I++) {
-      let s = 0, c = 0, rv = 0;
-      for (let j = J * k; j < Math.min(T.n, (J + 1) * k); j++) for (let i = I * k; i < Math.min(T.n, (I + 1) * k); i++) { s += T.z[j * T.n + i]; c++; rv += T.river[j * T.n + i]; }
-      z[J * m + I] = s / c + sigma * (0.9 * err[J * m + I] / norm + 0.44 * rng.normal());
-      river[J * m + I] = rv > c / 2 ? 1 : 0;
-    }
-    return { n: m, k, z, river };
-  }
-  function flood(D, level) {
-    const wet = new Uint8Array(D.n * D.n), q = [];
-    for (let id = 0; id < D.n * D.n; id++) if (D.river[id]) { wet[id] = 1; q.push(id); }
-    while (q.length) {
-      const id = q.pop(), i = id % D.n, j = (id - i) / D.n;
-      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const a = i + di, b = j + dj;
-        if (a < 0 || b < 0 || a >= D.n || b >= D.n) continue;
-        const nb = b * D.n + a;
-        if (!wet[nb] && D.z[nb] < level) { wet[nb] = 1; q.push(nb); }
-      }
-    }
-    return wet;
-  }
-  function fineWet(D, wet, nFine) { // flood on the 5 m grid, from a coarser one
-    const out = new Uint8Array(nFine * nFine);
-    for (let j = 0; j < nFine; j++) for (let i = 0; i < nFine; i++) out[j * nFine + i] = wet[Math.floor(j / D.k) * D.n + Math.floor(i / D.k)];
-    return out;
-  }
-  function breachLevel(D, nFine) { // lowest river level that floods a house on this terrain model (bisection, 2 cm)
-    const anyHouse = (level) => { const w = fineWet(D, flood(D, level), nFine); return VILLAGE.some(([x, y]) => w[Math.floor(y / FL.d) * nFine + Math.floor(x / FL.d)]); };
-    let lo = 0, hi = 8;
-    if (anyHouse(lo)) return 0;
-    while (hi - lo > 0.02) { const mid = (lo + hi) / 2; if (anyHouse(mid)) hi = mid; else lo = mid; }
-    return hi;
-  }
-  function computeFlood() {
-    const { A, Bres, S } = app();
-    if (!U.truth) { U.truth = trueTerrain(); U.truth.k = 1; U.truth.breach = breachLevel(U.truth, U.truth.n); }
-    const T = U.truth, level = +S.u_level;
-    const lidarRes = Math.max(FL.d, A && A.r ? S.a_res : 30), lidarSig = Bres ? Bres.geo.vertical_m : 0.2;
-    const key = JSON.stringify([lidarRes, lidarSig, S.u_cres, S.u_csig]);
-    if (!U.dems || U.dems.key !== key) {
-      const Dl = degrade(T, lidarRes, lidarSig, 11), Dc = degrade(T, S.u_cres, S.u_csig, 12);
-      Dl.breach = breachLevel(Dl, T.n); Dc.breach = breachLevel(Dc, T.n);
-      U.dems = { key, Dl, Dc };
-    }
-    const { Dl, Dc } = U.dems;
-    const wT = flood(T, level);
-    const wL = fineWet(Dl, flood(Dl, level), T.n), wC = fineWet(Dc, flood(Dc, level), T.n);
-    const iou = (a) => { let i = 0, u = 0; for (let k = 0; k < a.length; k++) { if (a[k] && wT[k]) i++; if (a[k] || wT[k]) u++; } return u ? i / u : 1; };
-    const houses = (w) => VILLAGE.filter(([x, y]) => w[Math.floor(y / FL.d) * T.n + Math.floor(x / FL.d)]).length;
-    U.flood = { level, panels: [
-      { title: 'True terrain (5 m)', D: T, wet: wT, iou: 1, houses: houses(wT), breach: T.breach },
-      { title: `BHU-NETRA LiDAR DEM (${app().nf(lidarRes)} m, ± ${app().nf(lidarSig, 2)} m)`, D: Dl, wet: wL, iou: iou(wL), houses: houses(wL), breach: Dl.breach },
-      { title: `Today's free DEM (${app().nf(S.u_cres)} m, ± ${app().nf(S.u_csig)} m)`, D: Dc, wet: wC, iou: iou(wC), houses: houses(wC), breach: Dc.breach },
-    ] };
-  }
-  function drawFlood() {
-    const F = U.flood; if (!F) return;
-    const { css, nf } = app();
-    const water = rgb(css('--s2'));
-    F.panels.forEach((P, idx) => {
-      const cv = $('u_flood' + idx);
-      const w = cv.clientWidth || 300;
-      const dpr = window.devicePixelRatio || 1;
-      cv.width = w * dpr; cv.height = w * dpr; cv.style.height = w + 'px';
-      const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const n = P.D.n, img = new ImageData(n, n);
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const id = j * n + i, o = 4 * ((n - 1 - j) * n + i);
-        const fineWetCell = P.wet[Math.min(F.panels[0].D.n - 1, j * P.D.k) * F.panels[0].D.n + Math.min(F.panels[0].D.n - 1, i * P.D.k)];
-        if (fineWetCell) { img.data[o] = water[0]; img.data[o + 1] = water[1]; img.data[o + 2] = water[2]; }
-        else { const t = Math.max(0, Math.min(1, (P.D.z[id] + 0.5) / 4)); img.data[o] = 214 - 90 * t; img.data[o + 1] = 205 - 70 * t; img.data[o + 2] = 170 - 80 * t; }
-        img.data[o + 3] = 255;
-      }
-      const off = document.createElement('canvas'); off.width = n; off.height = n; off.getContext('2d').putImageData(img, 0, 0);
-      g.imageSmoothingEnabled = false; g.drawImage(off, 0, 0, w, w);
-      const nf5 = F.panels[0].D.n;
-      for (const [x, y] of VILLAGE) {
-        const flooded = P.wet[Math.floor(y / FL.d) * nf5 + Math.floor(x / FL.d)];
-        g.fillStyle = flooded ? css('--accent') : '#ffffff'; g.strokeStyle = '#121833'; g.lineWidth = 1;
-        const px = x / FL.L * w, py = w - y / FL.L * w;
-        g.fillRect(px - 3.5, py - 3.5, 7, 7); g.strokeRect(px - 3.5, py - 3.5, 7, 7);
-      }
-
-      $('u_fl' + idx).innerHTML = `<b>${app().esc(P.title)}</b><br>${idx ? `Flood-extent overlap with the truth (IoU): <b>${nf(P.iou, 2)}</b><br>` : ''}Houses flooded: <b>${P.houses} of ${VILLAGE.length}</b><br>Village floods once the river passes <b>${nf(P.breach, 1)} m</b>`;
-    });
-    const [T, L, C] = F.panels;
-    $('u_floodnote').textContent = `River ${nf(F.level, 1)} m above the datum. An embankment on the south bank (crest about 3.4 m, 50 m wide at the base) protects the village (squares; magenta = flooded). ` +
-      `In truth the village floods only above ${nf(T.breach, 1)} m. The LiDAR DEM says ${nf(L.breach, 1)} m${L.breach < T.breach - 0.3 ? ' (a coarse grid averages the embankment down; a finer map resolution on RQ1 keeps more of it)' : ''}; the free DEM says ${nf(C.breach, 1)} m. ` +
-      `Flood-extent overlap with the truth (IoU) at this level: LiDAR ${nf(L.iou, 2)}, free DEM ${nf(C.iou, 2)}. Synthetic floodplain; water spreads only to ground connected to the river and lower than the water.`;
-  }
-
-  // ------------------------------------------------------------ 4. mission summary
+  // ------------------------------------------------------------ 3. mission summary
   function summary() {
     const { A, Bres, E, S, nf, regionObj } = app();
-    const F = U.flood, fill = U.fill;
+    const fill = U.fill, TR = window.BHU_TERRAIN && window.BHU_TERRAIN.R, FD = window.BHU_TERRAIN && window.BHU_TERRAIN.Fd;
     const reg = S.a_region === 'globe' ? 'the whole Earth' : regionObj().name;
     const lines = [];
     if (A && A.r) {
-      lines.push(['Mapping goal', `${nf(S.a_res)} m map of ${reg}, new every ${nf(S.a_years)} yr, ${nf(S.a_cloud)} % cloud, ${nf(S.a_pobs)} % chance of a cloud-free look`]);
+      lines.push(['Mapping goal', `${nf(S.a_res)} m map of ${reg}, new every ${nf(S.a_years)} yr${S.a_season === 'all' ? '' : ` (${S.a_season === 'dry' ? 'dry season' : 'monsoon'} only)`}, ${nf(app().cloudA())} % cloud, ${nf(S.a_pobs)} % chance of a cloud-free look`]);
       lines.push(['Constellation (RQ1)', `${A.r.satellites} satellites${A.r.n_polar ? ` (${A.r.n_polar} polar + ${A.r.n_inclined} at ${A.r.inclination_deg}°)` : ` at ${A.r.inclination_deg}° inclination`}, ${nf(A.p.altitude_m / 1e3)} km, ${nf(S.a_power)} W laser, ${nf(A.e * 1e3, 2)} mJ per shot, ${nf(A.r.swath_m, 0)} m swath; about US$ ${nf(A.r.satellites * S.a_cost / 1000, 1)} bn`]);
       if (fill) { const m = Array.from(fill.first).filter(isFinite).length / (fill.n * fill.n); lines.push(['Check by simulation', `${nf(m * 100, 1)} % of a ${nf(fill.L / 1000, 1)} km test square mapped cloud-free in one refresh period (target ${nf(S.a_pobs)} %)`]); }
     }
@@ -705,7 +572,8 @@
     if (Z) lines.push(['Site watched', `${nf(Z.lat, 2)}°, ${nf(Z.lon, 2)}°: ${nf(Z.map.length / Z.win * 365.25 * 86400, 1)} mapping passes a year, about ${nf(Z.lamMap / Z.period * 365.25 * 86400, 1)} of them cloud-free; with pointing up to ${nf(Z.theta * B.R2D, 0)}°, a cloud-free look every ${Z.taskClear.length ? fmtDays(Z.win / Z.taskClear.length) : '–'}`]);
     if (E && Z) lines.push(['Hidden object at the site', `${nf(E.pdT * 100, 0)} % chance per cloud-free look; ${nf(100 * (1 - Math.exp(-E.pdT * Z.lamMap)), 0)} % chance of a flag within one mapping cycle, ${nf(100 * (1 - Math.exp(-E.pdT * Z.lam30)), 0)} % within 30 days with pointing`]);
     if (Q && Q.found) lines.push(['UAV confirmation', `outline ${nf(Math.max(Q.box[1] - Q.box[0], Q.box[3] - Q.box[2]), 1)} × ${nf(Math.min(Q.box[1] - Q.box[0], Q.box[3] - Q.box[2]), 1)} m, top ${Q.height === null ? '–' : nf(Q.height, 1) + ' m'} (true ${nf(Q.t.length_m)} × ${nf(Q.t.width_m)} × ${nf(Q.t.height_m)} m)`]);
-    if (F) lines.push(['Flood use case', `flood-extent IoU ${nf(F.panels[1].iou, 2)} with the LiDAR DEM vs ${nf(F.panels[2].iou, 2)} with today's free DEM; houses flooded ${F.panels[1].houses} vs ${F.panels[2].houses} (truth ${F.panels[0].houses}); village floods above ${nf(F.panels[1].breach, 1)} m vs ${nf(F.panels[2].breach, 1)} m (truth ${nf(F.panels[0].breach, 1)} m)`]);
+    if (TR) lines.push(['Terrain map (real site)', `${TR.site.name}: LiDAR terrain ± ${nf(TR.cL.rmseMeasured, 2)} m where measured, ± ${nf(TR.cL.rmse, 2)} m with cloud gaps filled; today's free DEM ± ${nf(TR.cF.rmse, 2)} m`]);
+    if (FD) lines.push(['Flood (same site)', `river up ${nf(FD.peak, 1)} m: flood-map match ${nf(FD.iouL, 2)} with the LiDAR terrain vs ${nf(FD.iouF, 2)} with the free DEM (1 = perfect)`]);
     $('u_sum').innerHTML = '<tbody>' + lines.map(([k, v]) => `<tr><th>${app().esc(k)}</th><td>${app().esc(v)}</td></tr>`).join('') + '</tbody>';
     U.summaryText = lines.map(([k, v]) => `${k}: ${v}`).join('\n') + '\nModel results under stated assumptions (BHU-NETRA simulator).';
   }
@@ -715,7 +583,7 @@
   async function refresh(force) {
     const { A, Bres, E, S } = app();
     bindMission(); drawMission();
-    const key = JSON.stringify([A && A.r, S.a_years, S.a_cloud, S.a_ppo, S.a_region, Bres && Bres.geo.vertical_m]);
+    const key = JSON.stringify([A && A.r, S.a_years, S.a_cloud, S.a_season, S.a_ppo, S.a_region, Bres && Bres.geo.vertical_m]);
     if (!force && key === stamp && U.fill !== undefined && U.site) { drawAll(); return; }
     stamp = key;
     U.tracks = designOrbits();
@@ -726,10 +594,9 @@
     $('u_fillnote').textContent = big > 4e6 ? 'Too many passes to simulate in a browser for this design; shorten the refresh period or use the Python package.' : 'Simulating passes and clouds…';
     U.fill = big > 4e6 ? null : await computeFill();
     drawFill();
-    computeFlood(); drawFlood();
     summary();
   }
-  function drawAll() { drawMission(); drawSky(); drawSite(); drawDetect(); drawUav(); drawFill(); drawFlood(); summary(); }
+  function drawAll() { drawMission(); drawSky(); drawSite(); drawDetect(); drawUav(); drawFill(); summary(); }
   function siteChanged() { U.site = computeSite(); drawSky(); drawSite(); drawDetect(); summary(); }
   async function onE() { // a new RQ3 run has finished
     U.uav = await computeUav();
@@ -739,7 +606,7 @@
     const { S } = app();
     const on = (id, f) => $(id).addEventListener('input', f);
     const set = (id) => { $(id).value = S[id]; };
-    ['u_window', 'u_time', 'u_level', 'u_cres', 'u_csig', 'u_view', 'u_point'].forEach(set);
+    ['u_window', 'u_time', 'u_view', 'u_point'].forEach(set);
     $('d_obj').innerHTML = OBJECTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('') + '<option value="" hidden>Custom (RQ3 tab)</option>';
     $('s_site').innerHTML = `<option value="auto">Centre of the region</option>` + Object.entries(SITES).map(([k, v]) => `<option value="${k}">${v[0]} (${v[1]}°N, ${v[2]}°E)</option>`).join('') + '<option value="custom">Custom</option>';
     const syncSite = () => { $('s_site').value = S.u_sitemode; const [la, lo] = siteLatLon(); $('s_lat').value = +la.toFixed(2); $('s_lon').value = +lo.toFixed(2); };
@@ -763,10 +630,6 @@
     $('u_windowlab').style.display = S.u_view === 'map' ? '' : 'none';
     on('u_window', (ev) => { S.u_window = ev.target.value; app().save(); drawSky(); });
     on('u_time', (ev) => { S.u_time = +ev.target.value; app().save(); drawFill(); summary(); });
-    on('u_level', (ev) => { S.u_level = +ev.target.value; $('u_levelv').textContent = (+ev.target.value).toFixed(1) + ' m'; app().save(); computeFlood(); drawFlood(); summary(); });
-    $('u_levelv').textContent = (+S.u_level).toFixed(1) + ' m';
-    $('u_cres').addEventListener('change', (ev) => { S.u_cres = Math.max(5, +ev.target.value || 30); app().save(); computeFlood(); drawFlood(); summary(); });
-    $('u_csig').addEventListener('change', (ev) => { S.u_csig = Math.max(0, +ev.target.value || 0); app().save(); computeFlood(); drawFlood(); summary(); });
     $('u_play').addEventListener('click', play);
     $('u_copy').addEventListener('click', (ev) => app().copyText(U.summaryText || '', ev.target));
     bindGlobe();

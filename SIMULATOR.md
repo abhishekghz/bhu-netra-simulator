@@ -2,23 +2,26 @@
 
 An open, modular simulator for a spaceborne 3D LiDAR constellation. It answers
 the project's three research questions: RQ1 (how many satellites), RQ2 (how
-accurate each point is) and RQ3 (the smallest hidden target the data reveals).
+accurate each point is) and RQ3 (the smallest hidden target the data reveals),
+and runs the applications: a terrain map of a real site, flood maps from it, and
+drone recognition of what is hidden under trees.
 
 **Use it in a browser:** open `web/index.html`. The website needs no server
 and no install and works offline; to share it, send the `web` folder (or a zip
-of it). Its Validation tab runs 30 checks live. Tabs: RQ1, RQ2, RQ3, the
-Mission view (region → satellites on a 3D globe → passes over a site → space
-LiDAR flag → drone confirmation), Validation, and About.
+of it). Its Validation tab runs 39 checks live. Tabs: RQ1, RQ2, RQ3, Terrain,
+Flood, Drone, the Mission view (region → satellites on a 3D globe → passes over
+a site → space LiDAR flag → drone confirmation), Validation, and About.
 
 ## Quick start (Python)
 
 ```bash
-pip install numpy matplotlib pytest
-python -m pytest                         # 33 tests
+pip install numpy scipy matplotlib pytest
+python -m pytest                         # 42 tests
 python examples/module_a_results.py      # Table 3 check, overlap study, India sizing
 python examples/module_bc_results.py     # link budget, beam sensitivity, geolocation errors
-node web/check.js                        # the website's 30 checks, from a terminal
+node web/check.js                        # the website's 39 checks, from a terminal
 python web/make_reference.py             # refresh the Python values the website is checked against
+python tools/make_sites.py               # rebuild web/sites.js from open data (needs rasterio, pyproj)
 ```
 
 Results (CSV tables and PNG figures) are written to `results/`. MATLAB users:
@@ -41,7 +44,10 @@ address. Until then, share the folder: it runs from the file system.
 | `bhunetra/linkbudget.py` | B | Photon link budget: signal and sunlight photons, detection probability, false alarms, range precision, canopy and beam sensitivity |
 | `bhunetra/geolocation.py` | C (core) | R = c·Δt/2, P = P_sat + R·d̂, WGS84 conversions, error budget and Monte Carlo check |
 | `bhunetra/hidden.py` | E | Hidden targets under canopy: Gaussian footprints over a forest tile, CFAR detector, logistic-regression classifier, smallest detectable target |
-| `web/` | All | The browser simulator: `core.js` is a port of the Python modules, `checks.js` the validation suite, `app.js` the interface, `usecase.js` the Mission view, `land.js` coastlines (Natural Earth, public domain) |
+| `bhunetra/terrain.py` | C, D | Real sites, slope-based ground filter, depression filling (priority-flood), height above the nearest river, flood maps |
+| `bhunetra/drone.py` | Tier 2 | Drone LiDAR over forest plots with hidden objects; ground removal, grouping, shape features, softmax classifier |
+| `tools/make_sites.py` | C, D | Builds `web/sites.js` from Copernicus GLO-30, the Meta/WRI canopy height map and ESA WorldCover |
+| `web/` | All | The browser simulator: `core.js` is a port of the Python modules, `terrain.js` and `drone.js` the Terrain, Flood and Drone code, `checks.js` the validation suite, `app.js` the interface, `ui_terrain.js` and `ui_drone.js` the new tabs, `usecase.js` the Mission view, `sites.js` the real sites, `land.js` coastlines (Natural Earth, public domain) |
 | `matlab/` | All | Calling the Python package from MATLAB |
 
 ## Validation
@@ -56,6 +62,10 @@ address. Until then, share the folder: it runs from the file system.
 | One satellite's measured coverage vs analytic | agrees to < 0.2 % |
 | Deck's worked example: 3.3 ms, 15 cm per ns, 2.4 m per arc-second | reproduced |
 | Geolocation error budget vs Monte Carlo (flat and 10° slope) | agrees to < 8 % |
+| Flood fill of a closed bowl; height above the river on a V-shaped valley | exact; within 2 % |
+| Ground filter on sloping ground with 30 % trees | over 99 % right |
+| Flood area on 3 real sites, browser vs Python | within 0.5 % |
+| Drone: 5 × 2 × 2 m box measured from its points | within 10 % |
 
 ### Two details needed to reproduce Table 3
 
@@ -151,12 +161,49 @@ wanted.
 These are model results with stated assumptions (see `bhunetra/hidden.py`),
 not measurements; they show which design choices matter.
 
+### 5. Mapping season and orbit layout
+
+* Mapping India only in the dry season (Nov to Mar, about 25 % cloud) needs
+  **73** satellites for a yearly 30 m map, against 51 all year at 55 % cloud:
+  clearer skies do not make up for having only 5 months. Monsoon only: 273.
+* Flown with evenly spaced orbit planes instead of random ones, the same 51
+  satellites give an **88 %** cloud-free chance instead of 79 %, so a planned
+  layout could save satellites.
+
+### 6. Terrain map of a real site (Module C)
+
+Three 6 km sites (Kosi floodplain near Darbhanga, Ghaghara near Bahraich,
+Brahmaputra at Majuli). Laser from RQ2, one shot every 30 m, 80 % cloud-free
+(website defaults):
+
+| Site | LiDAR terrain, where measured | with cloud gaps filled | today's free DEM (GLO-30) | flood map match, LiDAR / free DEM (river up 2 m) |
+|---|---|---|---|---|
+| Kosi | ± 0.36 m | ± 0.51 m | ± 2.67 m | 0.90 / 0.63 |
+| Ghaghara | ± 0.32 m | ± 0.72 m | ± 2.00 m | 0.85 / 0.59 |
+| Majuli | ± 0.29 m | ± 0.78 m | ± 1.85 m | 0.84 / 0.59 |
+
+Real data check: Copernicus GLO-30 sits 2.5 to 4.9 m above the ground under
+trees whose mean height is 6.7 to 8.5 m (Meta/WRI 1 m canopy map), so the free
+DEM maps tree tops, not the ground. The LiDAR finds the ground under trees.
+
+### 7. Floods (Module D)
+
+The match is the overlap of the flooded areas (1 = perfect). On the Kosi site
+a model trained on past floods lifts the free DEM from 0.63 to 0.81, but it
+cannot see what the DEM does not hold; the LiDAR terrain stays at 0.90.
+
+### 8. Drone recognition (Tier 2)
+
+Drone LiDAR at 50 points per m², 60 % tree cover, half the vehicles under
+camouflage nets: 84 % of the objects are found and 93 to 97 % of those are
+named correctly. Vehicles are always found; people under dense crowns are
+the ones missed.
+
 ## Assumptions and limits (read before quoting numbers)
 
 * **Cloud:** a single cloud fraction (55 %, the global land mean from the
-  paper) is used everywhere. India's cloud varies strongly with season
-  (monsoon versus pre-monsoon). The next step is an India cloud map by month
-  (for example from CALIPSO, as Hancock et al. did globally).
+  paper) is used everywhere, or a season: about 25 % (Nov to Mar) or 75 %
+  (Jun to Sep) over India, approximate values.
 * **Region:** India is modelled as a latitude/longitude box (8.0–37.1° N,
   68.1–97.4° E). It includes some neighbouring land and sea, which makes the
   duty-cycle estimate conservative. It is a study box, not a boundary.
@@ -172,15 +219,19 @@ not measurements; they show which design choices matter.
   waveform detection with margins. Treat it as an upper bound until
   waveform and canopy-structure effects are added.
 
-## Next steps (Phase 0 work plan)
+* **Terrain and flood:** the true ground is GLO-30 with trees and buildings
+  taken out, smoothed to 10 m; floods use height above the nearest river, with
+  no flow speed or rainfall.
+* **Drone:** simple shapes and round crowns; a real point cloud has more clutter.
 
-1. India cloud climatology by month, giving the seasonal (pre-monsoon) mapping window.
-2. Constellation layout optimisation: avoid shared ground tracks (the spread in `fig_a2`).
-3. Module C: simulated point clouds over a real DEM tile (e.g. SRTM over a Ganga basin district) → bare-earth DEM and error map.
-4. Module D: flood-model demonstration on that DEM.
+## Next steps
+
+1. Check the terrain model against ICESat-2 ground heights over the sites (needs a free NASA Earthdata login).
+2. India cloud by month from satellite records, in place of the two season values.
+3. Train the drone classifier on real drone LiDAR when available.
 
 ## Reference
 
 S. Hancock, C. McGrath, C. Lowe, I. Davenport, I. Woodhouse, *Requirements for a
 global lidar system: spaceborne lidar with wall-to-wall coverage*, Royal Society
-Open Science 8:211166 (2021). The PDF is in the repository root.
+Open Science 8:211166 (2021).

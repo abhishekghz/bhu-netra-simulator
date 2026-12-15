@@ -60,6 +60,7 @@ button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(-
 button.go{background:var(--accent);border-color:var(--accent);color:#fff}
 button:disabled{opacity:.55;cursor:progress}
 .out{display:grid;gap:18px}
+[hidden]{display:none!important}
 .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .big div{border-left:3px solid var(--line);padding:2px 0 2px 12px}
 .big b{display:block;font:700 clamp(26px,3vw,36px)/1.05 "Red Hat Display",sans-serif}
@@ -85,6 +86,7 @@ table.sum th{width:12em;color:var(--ink);font-weight:600}
 .steps li::before{content:counter(st);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--band);color:#fff;font-size:12px}
 .steps li:not(:last-child)::after{content:"→";margin:0 10px;color:var(--line)}
 h3 .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px;margin-right:8px;vertical-align:2px}
+.note.small{font-size:13px;color:var(--muted);margin:6px 0 0}.key{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 6px;vertical-align:0}
 .msg{padding:10px 12px;border-radius:8px;background:var(--panel);font-size:15px}
 .msg.warn{border-left:4px solid var(--accent)}
 progress{width:100%;height:8px;accent-color:var(--accent)}
@@ -147,7 +149,7 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 </header>
 
 <nav><div class="wrap">
- <a href="#rq1">RQ1 Constellation</a><a href="#rq2">RQ2 Accuracy</a><a href="#rq3">RQ3 Hidden targets</a><a href="#usecase">Mission view</a><a href="#validation">Validation</a><a href="#about">About and assumptions</a>
+ <a href="#rq1">RQ1 Constellation</a><a href="#rq2">RQ2 Accuracy</a><a href="#rq3">RQ3 Hidden targets</a><a href="#terrain">Terrain</a><a href="#flood">Flood</a><a href="#drone">Drone</a><a href="#usecase">Mission view</a><a href="#validation">Validation</a><a href="#about">About and assumptions</a>
 </div></nav>
 
 <main>
@@ -162,8 +164,8 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
    <div class="two">
     <div class="card"><h3>Design details</h3><div class="scroll"><table id="a_tab"></table></div></div>
     <div class="card"><h3>Fly it: check by orbit simulation</h3>
-     <p class="note" style="margin-top:0">Flies this many satellites on random orbits for the refresh period and measures the chance that each point on the hardest latitude gets at least one cloud-free look.</p>
-     <div class="btns"><button class="go" id="a_fly">Fly the constellation</button></div>
+     <p class="note" style="margin-top:0">Flies this many satellites for the refresh period and measures the chance that each point on the hardest latitude gets at least one cloud-free look.</p>
+     <div class="btns" style="align-items:flex-end"><label class="f" style="min-width:200px">Orbit layout<select id="a_layout"><option value="random">Random (as sized)</option><option value="planned">Planned: evenly spaced planes</option></select></label><button class="go" id="a_fly">Fly the constellation</button></div>
      <div id="a_flyout"></div></div>
    </div>
   </div></div>
@@ -206,6 +208,79 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
    <div class="card"><h3>Smallest detectable target vs footprint and shot spacing</h3>
     <p class="note" style="margin-top:0">Square targets of the current height, current scene and detector settings. The answer to RQ3 for each sensor design. Takes 10 to 30 seconds.</p>
     <div class="btns"><button class="go" id="e_heat">Compute the map</button></div><progress id="e_hprog" max="1" value="0" hidden></progress><div class="scroll" id="e_heatout"></div></div>
+  </div></div>
+</div></section>
+
+<section class="band" data-view="terrain"><div class="wrap">
+ <div class="intro"><div><h2>Terrain map of a real site</h2><p>Laser shots over real ground and trees, then ground points, then a terrain model (DEM). Compared with the truth and with today's free DEM.</p></div>
+  <div class="btns"><button class="go" id="t_run">Run</button></div></div>
+ <div class="tool"><div class="inputs">
+   <label class="f wide">Site<select id="t_site"></select></label>
+   <div class="grid2" style="margin-top:8px">
+    <label class="f">Map grid <i>(m)</i><select id="t_res"><option value="10">10</option><option value="20">20</option><option value="30">30</option></select></label>
+    <label class="f">Canopy closure <i>(%)</i><input type="number" id="t_closure" min="0" max="99.9" step="any" inputmode="decimal"></label>
+    <label class="f">Cloud-free share <i>(%)</i><input type="number" id="t_clear" min="10" max="100" step="any" inputmode="decimal"></label>
+    <label class="f">Free DEM noise <i>(m)</i><input type="number" id="t_free" min="0" step="any" inputmode="decimal"></label>
+   </div>
+   <p class="note" id="t_laser" style="font-size:13px;color:var(--muted);margin-top:8px"></p>
+  </div>
+  <div class="out">
+   <div class="big" id="t_big"></div>
+   <div class="three">
+    <div><canvas id="t_c0"></canvas><p class="note small" id="t_n0"></p></div>
+    <div><canvas id="t_c1"></canvas><p class="note small"><b>2</b> Laser shots: <span class="key" style="background:#8a5a2b"></span>ground <span class="key" style="background:#4fae78"></span>trees and ground <span class="key" style="background:var(--accent)"></span>trees only <span class="key" style="background:#e1e4ec"></span>cloud</p></div>
+    <div><canvas id="t_c2"></canvas><p class="note small"><b>3</b> Ground filter: <span class="key" style="background:#8a5a2b"></span>kept as ground <span class="key" style="background:#4fae78"></span>removed</p></div>
+    <div><canvas id="t_c3"></canvas><p class="note small"><b>4</b> LiDAR terrain model (DEM)</p></div>
+    <div><canvas id="t_c4"></canvas><p class="note small"><b>5</b> Today's free DEM (Copernicus GLO-30, includes trees and buildings)</p></div>
+    <div><canvas id="t_c5"></canvas><p class="note small" id="t_n5"></p></div>
+   </div>
+   <div class="card"><h3>Height profile across the site</h3><svg class="chart" id="t_prof"></svg></div>
+   <div class="card"><h3>Measured at this site (real open data)</h3><div class="big" id="t_real"></div>
+    <p class="note small">Copernicus GLO-30 compared with the Meta/WRI 1 m tree height map and ESA WorldCover. The free DEM sits on the tree tops, not the ground.</p></div>
+  </div></div>
+</div></section>
+
+<section class="band" data-view="flood"><div class="wrap">
+ <div class="intro"><div><h2>Flood map from each terrain model</h2><p>The river rises; water spreads to ground that is connected to it and lower than the water. Same site as the Terrain tab.</p></div>
+  <div class="btns"><button id="f_play">Play</button></div></div>
+ <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+  <label class="f">River rises by <span id="f_stagev"></span><input type="range" id="f_stage" min="0.5" max="5" step="0.1"></label>
+  <label class="f">Rise per hour <i>(m)</i><input type="number" id="f_rate" min="0.01" step="any" inputmode="decimal"></label>
+  <label class="f">Flood model<select id="f_model"><option value="physics">Height above the river</option><option value="ai">AI trained on past floods</option></select></label>
+  <label class="f">Time <span id="f_timev"></span><input type="range" id="f_time" min="0" max="100" step="1"></label>
+ </div>
+ <div class="out">
+  <div class="big" id="f_big"></div>
+  <div class="three">
+   <div><canvas id="f_c0"></canvas><p class="note small"><b>True terrain</b></p></div>
+   <div><canvas id="f_c1"></canvas><p class="note small"><b>LiDAR terrain model</b></p></div>
+   <div><canvas id="f_c2"></canvas><p class="note small"><b>Today's free DEM</b></p></div>
+  </div>
+  <div class="card"><h3>Area under water</h3><svg class="chart" id="f_chart"></svg></div>
+ </div>
+</div></section>
+
+<section class="band" data-view="drone"><div class="wrap">
+ <div class="intro"><div><h2>Drone LiDAR: what is under the trees?</h2><p>A drone scans forest plots with hidden objects. Points between the ground and the crowns are grouped, measured, and a trained classifier names each one.</p></div>
+  <div class="btns"><button class="go" id="q_run">Run</button></div></div>
+ <div class="tool"><div class="inputs">
+   <div class="grid2">
+    <label class="f">Points per m²<select id="q_density"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
+    <label class="f">Tree cover <i>(%)</i><input type="number" id="q_cover" min="0" max="90" step="any" inputmode="decimal"></label>
+    <label class="f">Canopy closure <i>(%)</i><input type="number" id="q_closure" min="0" max="99" step="any" inputmode="decimal"></label>
+    <label class="f">Vehicles under nets <i>(%)</i><input type="number" id="q_nets" min="0" max="100" step="any" inputmode="decimal"></label>
+   </div>
+   <p class="note small" style="margin-top:8px">Trained on 20 plots, tested on 10 new ones (40 m × 40 m, 8 objects each).</p>
+  </div>
+  <div class="out">
+   <div class="big" id="q_big"></div>
+   <div class="two">
+    <div><canvas id="q_3d"></canvas><p class="note small"><label><input type="checkbox" id="q_hide"> Hide the trees</label> (3D view, height above ground)</p></div>
+    <div><canvas id="q_top"></canvas><p class="note small">Seen from above. Dashed: where the objects really are. <span class="key" style="background:#e0457b"></span>vehicle <span class="key" style="background:#e8a33d"></span>tent <span class="key" style="background:#3b8fd9"></span>person <span class="key" style="background:#4fae78"></span>bush</p></div>
+   </div>
+   <div class="btns" style="margin-top:8px"><button id="q_next">Next plot</button><span class="note small" id="q_scene" style="align-self:center"></span></div>
+   <div class="card"><h3>What the classifier said, on the test plots</h3><div class="scroll"><table id="q_tab"></table></div>
+    <p class="note small">Rows: the true object. Columns: what the classifier called it. Features: length, width, height, shape of the top, point density.</p></div>
   </div></div>
 </div></section>
 
@@ -254,7 +329,7 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
    <p class="note" id="v_note"></p></div>
   <div class="card"><h3><span class="num">6</span>Identify what it is</h3>
    <div class="big"><div class="hit"><b>0.943</b><span>F1 of the team's CNN on through-wall radar data (DSJ 2026)</span></div><div><b>0.891</b><span>accuracy of the same CNN</span></div></div>
-   <p class="note">The last tier classifies the confirmed object (vehicle, shelter, person) from close-range sensing. This is the team's published result on a different sensor, shown as the end of the chain; it is not simulated here. Space LiDAR narrows a whole region down to a few flagged spots; the drone and the classifier work only on those.</p></div>
+   <p class="note">The last tier classifies the confirmed object (vehicle, shelter, person) from close-range sensing. This is the team's published result on a different sensor. The Drone tab simulates this step on drone LiDAR points. Space LiDAR narrows a whole region down to a few flagged spots; the drone and the classifier work only on those.</p></div>
 
   <h2 style="margin-top:18px">More from the same design</h2>
   <div class="card"><h3>Mission summary</h3><div class="scroll"><table id="u_sum" class="sum"></table></div><p class="note">Change any input here or on the other tabs: everything follows.</p></div>
@@ -263,18 +338,6 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
     <label class="f" style="margin-top:10px">Time through the refresh period (%)<input type="range" id="u_time" min="0" max="100" step="1"></label><p class="note" id="u_fillnote"></p></div>
    <div class="card"><h3>Area mapped over time</h3><svg class="chart" id="u_fillchart"></svg><p class="note">Each satellite pass maps a stripe one swath wide wherever there is no cloud. Clouds are random patterns covering the chosen cloud fraction on every pass.</p></div>
   </div>
-  <div class="card"><h3>Flood use case: terrain detail decides who floods</h3>
-   <div class="grid3">
-    <label class="f">River level <span id="u_levelv"></span><input type="range" id="u_level" min="0" max="4.5" step="0.1"></label>
-    <label class="f">Free DEM grid <i>(m)</i><input type="number" id="u_cres" min="5" step="any" inputmode="decimal"></label>
-    <label class="f">Free DEM height error <i>(m, assumed)</i><input type="number" id="u_csig" min="0" step="any" inputmode="decimal"></label>
-   </div>
-   <div class="three">
-    <div><canvas id="u_flood0"></canvas><p class="note" id="u_fl0"></p></div>
-    <div><canvas id="u_flood1"></canvas><p class="note" id="u_fl1"></p></div>
-    <div><canvas id="u_flood2"></canvas><p class="note" id="u_fl2"></p></div>
-   </div>
-   <p class="note" id="u_floodnote"></p></div>
  </div>
 </div></section>
 
@@ -283,7 +346,7 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
   <div class="btns"><button class="go" id="v_run">Run all checks again</button><button id="v_copy">Copy report</button></div></div>
  <progress id="v_prog" max="1" value="0" hidden></progress>
  <div class="scroll"><table id="v_tab" class="stack"></table></div>
- <p class="note" style="margin-top:14px">The same checks run from a terminal with <code>node web/check.js</code>, and the Python package has its own test suite (<code>python -m pytest</code>, 33 tests).</p>
+ <p class="note" style="margin-top:14px">The same checks run from a terminal with <code>node web/check.js</code>, and the Python package has its own test suite (<code>python -m pytest</code>).</p>
 </div></section>
 
 <section class="band" data-view="about"><div class="wrap">
@@ -296,6 +359,9 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
     <li><b>RQ1 Constellation</b> (objective O2): satellites, altitude and laser power for a resolution and refresh period. Module A.</li>
     <li><b>RQ2 Accuracy</b> (O1): position and height of each point under clear sky, haze, canopy and slope. Modules B and C.</li>
     <li><b>RQ3 Hidden targets</b> (O4): the smallest hidden object the data reveals, and how well a detector and a trained classifier find it. Module E.</li>
+    <li><b>Terrain</b> (O1, O3): a terrain model of a real site from simulated laser shots. Module C.</li>
+    <li><b>Flood</b> (O3): flood maps from each terrain model, by physics or by a model trained on past floods. Module D.</li>
+    <li><b>Drone</b> (O4): the second tier. A drone LiDAR scans the flagged spot and a trained classifier names what is hidden.</li>
    </ul>
    <h3>Assumptions to state when quoting numbers</h3>
    <ul>
@@ -305,6 +371,8 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
     <li>Orbits are circular with J2 drift only; "one pass per orbit" stands for night-only operation. No drag.</li>
     <li>The link budget is an idealised photon-counting model with Poisson statistics and no link margin, so it is an upper bound (99.9 % beam sensitivity by night against GEDI's published 98 %).</li>
     <li>Hidden targets: Gaussian footprint, boxes on flat or sloping ground, canopy and understory as height layers with shot-to-shot variation, a pre-event DEM as reference. The classifier is logistic regression on four features, standing in for a CNN that needs real data.</li>
+    <li>Terrain and Flood: the true ground is Copernicus GLO-30 with trees and buildings taken out (using the Meta/WRI canopy map and ESA WorldCover), smoothed to 10 m. Floods use height above the nearest river channel, with no flow speed or rainfall.</li>
+    <li>Drone: simple shapes (box, tent, cylinder, half-ellipsoid bush, draped net), round tree crowns that stop a set share of pulses, last returns only below the crowns. The classifier is softmax regression on six shape features.</li>
    </ul>
   </div>
   <div>
@@ -322,6 +390,10 @@ python web/make_reference.py  # refresh Python reference values</pre>
     <li>J. J. Degnan, A conceptual design for a spaceborne 3D imaging lidar (2002).</li>
     <li>C. Sonarch, Terrain categorization capabilities of LiDAR over densely vegetated area, NPS thesis (2019).</li>
     <li>S. S. Yadav, A. Gautam, P. Sharma, D. Singh, Detecting hidden targets using AI, Defence Science Journal 76(2) (2026).</li>
+    <li>G. Vosselman, Slope based filtering of laser altimetry data, IAPRS 33 (2000).</li>
+    <li>R. Barnes, C. Lehman, D. Mulla, Priority-flood, Computers &amp; Geosciences 62 (2014).</li>
+    <li>A. D. Nobre et al., Height Above the Nearest Drainage, Journal of Hydrology 404 (2011).</li>
+    <li>Data: Copernicus GLO-30 DEM (ESA), Meta/WRI Global Canopy Height (CC BY 4.0), ESA WorldCover 2021 (CC BY 4.0).</li>
     <li>Instrument presets are approximate public values for GEDI and ICESat-2, for comparison only.</li>
    </ul>
    <p>Project BHU-NETRA, AcSIR Societal Programme 2026, CSIR–CSIO Chandigarh.</p>
@@ -335,6 +407,11 @@ python web/make_reference.py  # refresh Python reference values</pre>
 <script src="reference.js"></script>
 <script src="checks.js"></script>
 <script src="land.js"></script>
+<script src="sites.js"></script>
+<script src="terrain.js"></script>
+<script src="ui_terrain.js"></script>
+<script src="drone.js"></script>
+<script src="ui_drone.js"></script>
 <script src="usecase.js"></script>
 <script src="app.js"></script>
 </body>
