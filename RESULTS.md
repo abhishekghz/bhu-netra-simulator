@@ -180,3 +180,14 @@ the top as 2.5 m. The true object is 6 × 2.5 × 2.5 m.
 ![RQ3](results/screenshots/tab_rq3.png)
 
 ![Validation](results/screenshots/tab_validation.png)
+
+## Simulate (flown orbits)
+
+| Run | Result |
+|---|---|
+| Radar example, 12 satellites at 550 km, 20 days | revisit flown 2.38 h, formula 2.28 h |
+| Every look: flown distance vs slant-range formula | same to 1e-14 |
+| Map a region, 51 satellites, 10 days carried on to a year | about 91 % of India seen clear (wanted 80 %) |
+
+![Simulate, globe](results/screenshots/simulate_globe.png)
+![Simulate, region](results/screenshots/simulate_region.png)

@@ -8,7 +8,7 @@ drone recognition of what is hidden under trees.
 
 **Use it in a browser:** open `web/index.html`. The website needs no server
 and no install and works offline; to share it, send the `web` folder (or a zip
-of it). Its Validation tab runs 56 checks live.
+of it). Its Validation tab runs 60 checks live.
 
 The first tab is the **Workbench**: pick blocks from a toolbox (satellite,
 region, ground point, LiDAR, radar, cloud, revisit, distance, detection,
@@ -18,7 +18,16 @@ A Formula block takes any expression or one from the formula library
 equations); each variable of the formula becomes an input that can be wired.
 Examples: mapping a region, satellite-to-point distance, radar + LiDAR for a
 hidden vehicle, a formula from a paper. Designs can be saved and opened as
-JSON files. The other tabs: Constellation, Accuracy, Hidden targets, Terrain,
+JSON files. The board zooms with the − / + / Fit buttons or Ctrl + mouse wheel.
+
+**Simulate** flies the design. The satellites of the board (or the
+constellation from "Satellites to map a region") move on their orbits over a
+turning Earth, on a map or a globe, at real time up to 10 days a second. When
+a site comes within the sensor's reach the radar signal or laser pulse is
+drawn and logged with its distance, elevation and round trip; looks blocked by
+cloud and targets found are marked; the data goes down when the satellite next
+sees a ground station. A region fills in as the swaths cross it. The side panel
+compares the revisit flown with the revisit formula. The other tabs: Constellation, Accuracy, Hidden targets, Terrain,
 Flood, Drone, Mission, Validation, About.
 
 ## Quick start (Python)
@@ -28,7 +37,7 @@ pip install numpy scipy matplotlib pytest
 python -m pytest                         # 47 tests
 python examples/module_a_results.py      # Table 3 check, overlap study, India sizing
 python examples/module_bc_results.py     # link budget, beam sensitivity, geolocation errors
-node web/check.js                        # the website's 56 checks, from a terminal
+node web/check.js                        # the website's 60 checks, from a terminal
 python web/make_reference.py             # refresh the Python values the website is checked against
 python tools/make_sites.py               # rebuild web/sites.js from open data (needs rasterio, pyproj)
 ```
@@ -57,7 +66,7 @@ address. Until then, share the folder: it runs from the file system.
 | `bhunetra/radar.py` | Radar | Viewing geometry (slant range, look and incidence angles, reach), revisit vs number of satellites, stripmap SAR (resolution, swath, NESZ), foliage loss, CFAR detection, fusion of sensors |
 | `bhunetra/drone.py` | Tier 2 | Drone LiDAR over forest plots with hidden objects; ground removal, grouping, shape features, softmax classifier |
 | `tools/make_sites.py` | C, D | Builds `web/sites.js` from Copernicus GLO-30, the Meta/WRI canopy height map and ESA WorldCover |
-| `web/` | All | The browser simulator: `core.js` is a port of the Python modules, `terrain.js` and `drone.js` the Terrain, Flood and Drone code, `radar.js` the radar and revisit model, `workbench.js` the block editor and formula library, `checks.js` the validation suite, `app.js` the interface, `ui_terrain.js` and `ui_drone.js` the new tabs, `usecase.js` the Mission view, `sites.js` the real sites, `land.js` coastlines (Natural Earth, public domain) |
+| `web/` | All | The browser simulator: `core.js` is a port of the Python modules, `terrain.js` and `drone.js` the Terrain, Flood and Drone code, `radar.js` the radar and revisit model, `workbench.js` the block editor and formula library, `simulate.js` the mission simulation (orbits, looks, downlinks), `checks.js` the validation suite, `app.js` the interface, `ui_terrain.js` and `ui_drone.js` the new tabs, `usecase.js` the Mission view, `sites.js` the real sites, `land.js` coastlines (Natural Earth, public domain) |
 | `matlab/` | All | Calling the Python package from MATLAB |
 
 ## Validation
@@ -79,6 +88,8 @@ address. Until then, share the folder: it runs from the file system.
 | C-band SAR (Sentinel-1-like): resolution, swath, NESZ | about 5 m, about 200 km, −27 dB |
 | Radar detection formula vs random trials; revisit formula vs flown orbits | within 5 %; within 10 % |
 | Workbench: formula library vs simulator, example design vs Constellation tab | identical |
+| Simulation: ground track, distance at every look vs slant-range formula | exact |
+| Simulation: revisit flown for 20 days vs revisit formula; region mapped in a year | within 10 %; above 80 % |
 
 ### Two details needed to reproduce Table 3
 

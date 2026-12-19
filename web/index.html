@@ -102,7 +102,20 @@ pre{overflow-x:auto;background:var(--panel);padding:10px 12px;border-radius:8px;
 .wbt:hover{border-color:var(--accent)}
 #wb_lib{font-size:14px;min-height:38px;padding:4px 6px}
 .wbboard{position:relative;overflow:auto;border:1px solid var(--line);border-radius:10px;background-color:var(--bg);background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:20px 20px}
-#wb_canvas{position:relative;min-width:100%;min-height:100%}
+#wb_zoom{position:relative;overflow:hidden}#wb_canvas{position:relative;transform-origin:0 0}
+.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1px;min-width:44px}.seg button:first-child{border-radius:8px 0 0 8px;margin-left:0}.seg button:last-child{border-radius:0 8px 8px 0}.seg button.on{background:var(--s1);color:var(--bg);border-color:var(--s1)}
+.simov{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
+.simbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.simbar b{font:700 16px "Red Hat Display",sans-serif;margin-right:6px}.simbar .grow{flex:1}.simsel{flex-direction:row;align-items:center;gap:6px;display:flex;font-size:14px;color:var(--muted)}.simsel select{width:auto}
+.simbody{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+.simview{position:relative;min-height:0}.simview canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.simclock{position:absolute;left:12px;top:10px;font:700 15px "Red Hat Display",sans-serif;background:var(--bg);padding:3px 9px;border-radius:6px;border:1px solid var(--line)}
+.simkey{position:absolute;left:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:12px;font-size:13px;background:var(--bg);padding:4px 10px;border-radius:6px;border:1px solid var(--line)}.simkey i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.simside{overflow:auto;border-left:1px solid var(--line);padding:10px 14px;font-size:14px}.simside h4{font:700 12px "Red Hat Display",sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 4px}
+.simt{font:700 20px "Red Hat Display",sans-serif;margin-bottom:6px}.simtab{font-size:13px}.simtab th{color:var(--ink);font-weight:500;font-size:13px;padding:3px 6px 3px 0}.simtab td{text-align:right;font-variant-numeric:tabular-nums;padding:3px 0}.simtab td[colspan]{text-align:left}
+.simbarv{height:10px;border-radius:5px;background:var(--panel);overflow:hidden}.simbarv i{display:block;height:100%;background:var(--ok)}
+.simlog{list-style:none;padding:0;margin:0;font-size:12.5px}.simlog li{padding:4px 0;border-bottom:1px solid var(--line);line-height:1.35}.simlog time{display:block;color:var(--muted);font-size:11.5px}.okc{color:var(--ok);font-weight:600}
+@media(max-width:800px){.simov{overflow:auto}.simbody{flex:none;grid-template-columns:1fr;grid-template-rows:62vh auto}.simside{border-left:0;border-top:1px solid var(--line)}}
 #wb_wires{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:0}
 #wb_wires path{fill:none}#wb_wires .wire{stroke:var(--s2);stroke-width:2}#wb_wires .wire.sel{stroke:var(--accent);stroke-width:3}
 #wb_wires .wire.tmp{stroke:var(--accent);stroke-dasharray:5 4}#wb_wires .hit{stroke:transparent;stroke-width:14;pointer-events:stroke;cursor:pointer}
@@ -153,7 +166,9 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 <main>
 <section class="band wbsec" data-view="workbench"><div class="wrap full">
  <div class="wbbar"><select id="wb_tpl" aria-label="Examples"></select><button id="wb_open">Open</button><button id="wb_save">Save</button><button id="wb_clear">Clear</button>
-  <input type="file" id="wb_file" accept=".json,application/json" hidden><span class="muted small">Click a tool to add · drag ● to ● to wire · click a block to edit · Delete removes</span></div>
+  <span class="seg wbzoom" role="group" aria-label="Zoom"><button id="wb_zo" title="Zoom out (Ctrl −)" aria-label="Zoom out">−</button><button id="wb_zr" title="Actual size (Ctrl 0)">100%</button><button id="wb_zi" title="Zoom in (Ctrl +)" aria-label="Zoom in">+</button><button id="wb_zf" title="Fit all blocks">Fit</button></span>
+  <button id="wb_sim" class="go" title="Fly the satellites set up on the board">▶ Simulate</button>
+  <input type="file" id="wb_file" accept=".json,application/json" hidden><span class="muted small">Click a tool to add · drag ● to ● to wire · Ctrl + wheel zooms</span></div>
  <div class="wb"><aside id="wb_tools" class="wbtools" aria-label="Toolbox"></aside>
   <div id="wb_board" class="wbboard"><div id="wb_canvas"><svg id="wb_wires" aria-hidden="true"></svg></div></div>
   <aside id="wb_insp" class="wbinsp" aria-label="Inspector"></aside></div>
@@ -357,7 +372,7 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
   <div>
    <h3>Modules</h3>
    <table class="sum"><tbody>
-    <tr><th>Workbench</th><td>Blocks, wires and formulas from the papers</td></tr>
+    <tr><th>Workbench</th><td>Blocks, wires and formulas from the papers; Simulate flies the design</td></tr>
     <tr><th>Constellation</th><td>Satellites for a map (Module A)</td></tr>
     <tr><th>Accuracy</th><td>Link and error budget (Modules B, C)</td></tr>
     <tr><th>Hidden targets</th><td>Detector and classifier (Module E)</td></tr>
@@ -405,6 +420,7 @@ node web/check.js</pre>
 <script src="ui_drone.js"></script>
 <script src="usecase.js"></script>
 <script src="workbench.js"></script>
+<script src="simulate.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

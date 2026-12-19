@@ -151,6 +151,32 @@
       });
     }
 
+    // ------------------------------------------------ mission simulation (flown orbits)
+    if (B.SIM && B.WB) {
+      const S = B.SIM, W = B.WB;
+      const fly = (tpl, days) => { const g = W.TEMPLATES[tpl](), sc = S.scenario(g, W.evaluate(g)), st = S.create(sc), ev = []; S.advance(st, days * 86400, null, (e) => ev.push(e)); return { sc, st, ev }; };
+      add('Simulation', 'Ground track: highest latitude = inclination, repeats after one period', 'Circular orbit', () => {
+        const sc = { cons: [{ name: 'a', N: 1, h: 550, inc: 45, sensor: 'sensor', reach: 300, swath: 600, passes: 2 }], sites: [], stations: [], regions: [], cloud: 0, pdRadar: null, pdLidar: null };
+        const s = S.create(sc).sats[0], T = 2 * Math.PI / s.n;
+        let top = 0; for (let k = 0; k <= 2000; k++) top = Math.max(top, S.position(s, T * k / 2000).lat * 180 / Math.PI);
+        const du = Math.abs(S.position(s, T).lat - S.position(s, 0).lat) * 180 / Math.PI;
+        return { got: top.toFixed(3) + '°, latitude after one period off by ' + du.toExponential(1) + '°', expected: '45°, 0', pass: Math.abs(top - 45) < 0.01 && du < 1e-9 };
+      });
+      add('Simulation', 'Radar example: revisit flown for 20 days vs revisit formula', 'Revisit block', () => {
+        const { sc, st } = fly('radar', 20), flown = 20 * 24 / st.looks[0];
+        return { got: flown.toFixed(2) + ' h flown, ' + st.looks[0] + ' looks', expected: sc.revisitFormula.toFixed(2) + ' h ± 10 %', pass: Math.abs(flown / sc.revisitFormula - 1) < 0.1 };
+      });
+      add('Simulation', 'Every look: flown distance = slant range from its elevation', 'Spherical Earth', () => {
+        const { sc, ev } = fly('radar', 3), h = sc.cons[0].h * 1e3, looks = ev.filter((e) => e.kind === 'look');
+        const worst = Math.max(...looks.map((e) => Math.abs(e.R * 1e3 - B.slantRange(h, e.el)) / (e.R * 1e3)));
+        return { got: looks.length + ' looks, largest difference ' + worst.toExponential(1), expected: 'below 1e-9', pass: looks.length > 10 && worst < 1e-9 };
+      });
+      add('Simulation', 'Map a region: 10 days flown, carried on to one year', 'Sizing gives a map a year at the hardest latitude', () => {
+        const { sc, st } = fly('region', 10), year = 1 - Math.exp(-st.swept[0] * 36.5 / sc.regions[0].area);
+        return { got: (100 * year).toFixed(1) + ' % of the region seen clear in a year', expected: 'at least ' + (100 * sc.pobs).toFixed(0) + ' %', pass: year >= sc.pobs };
+      });
+    }
+
     // ------------------------------------------------ same numbers as Python
     // ------------------------------------------------ terrain and flood (Modules C and D)
     if (B.priorityFlood) {

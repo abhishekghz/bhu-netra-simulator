@@ -164,6 +164,14 @@
       in: [num('lat', 'Latitude', '°N', 26.15, { min: -90, max: 90 }), num('lon', 'Longitude', '°E', 85.9), num('hgt', 'Height', 'm', 50)],
       out: [{ k: 'lat', label: 'Latitude', unit: '°' }, { k: 'lon', label: 'Longitude', unit: '°' }, { k: 'hgt', label: 'Height', unit: 'm' }],
       run: (v) => ({ lat: v.lat, lon: v.lon, hgt: v.hgt }) },
+    station: { group: 'Sources', label: 'Ground station', icon: '⏚',
+      in: [num('lat', 'Latitude', '°N', 13.03, { min: -90, max: 90 }), num('lon', 'Longitude', '°E', 77.51), num('mask', 'Lowest elevation', '°', 5, { min: 0, max: 60 }), num('h', 'Satellite altitude', 'km', 550)],
+      out: [{ k: 'lat', label: 'Latitude', unit: '°' }, { k: 'lon', label: 'Longitude', unit: '°' }, { k: 'radius', label: 'Sees satellites within', unit: 'km' }, { k: 'R', label: 'Longest link', unit: 'km' }],
+      eq: ['ψ = 90° − el − asin(Re cos(el) / (Re + h))', 'ground radius = Re ψ', 'longest link = slant range at el'],
+      run(v) {
+        const eta = B.offNadirFromElevation(v.h * 1e3, v.mask);
+        return { lat: v.lat, lon: v.lon, radius: B.groundDistance(v.h * 1e3, eta) / 1e3, R: B.slantRange(v.h * 1e3, v.mask) / 1e3 };
+      } },
     cloud: { group: 'Sources', label: 'Cloud', icon: '☁',
       in: [num('cloud', 'Cloud cover', '%', 55, { min: 0, max: 99 }), num('pobs', 'Clear look wanted', '%', 80, { min: 1, max: 99.9 })],
       out: [{ k: 'cloud', label: 'Cloud cover', unit: '%' }, { k: 'pobs', label: 'Clear look wanted', unit: '%' },
@@ -435,8 +443,9 @@
       ac = makeBlock('access', 'a', 'Pointing', 20, 470, { eta: 30 }), rv = makeBlock('revisit', 'v', 'Revisit', 280, 20, { t: 24 }),
       sr = makeBlock('sar', 'r', 'L-band SAR', 280, 300), rd = makeBlock('radardet', 'x', 'Radar finds vehicle', 540, 240),
       ld = makeBlock('lidardet', 'l', 'LiDAR finds vehicle', 540, 520), fu = makeBlock('fuse', 'u', 'Radar + LiDAR', 800, 20),
-      di = makeBlock('display', 'd', 'Result', 540, 20), sw = makeBlock('sweep', 'w', 'Revisit vs satellites', 800, 200, { src: 's.N', from: 1, to: 60, steps: 60, logy: 'yes' });
-    return { name: 'Radar + LiDAR: hidden vehicle', blocks: [sat, tg, ac, rv, sr, rd, ld, fu, di, sw], wires: [
+      di = makeBlock('display', 'd', 'Result', 540, 20), sw = makeBlock('sweep', 'w', 'Revisit vs satellites', 800, 200, { src: 's.N', from: 1, to: 60, steps: 60, logy: 'yes' }),
+      gs = makeBlock('station', 'g', 'Ground station, Bengaluru', 800, 470);
+    return { name: 'Radar + LiDAR: hidden vehicle', blocks: [sat, tg, ac, rv, sr, rd, ld, fu, di, sw, gs], wires: [W('s', 'h', 'g', 'h'),
       W('s', 'h', 'a', 'h'), W('s', 'N', 'v', 'N'), W('s', 'h', 'v', 'h'), W('s', 'inc', 'v', 'inc'), W('t', 'lat', 'v', 'lat'), W('a', 'width', 'v', 'w'),
       W('s', 'h', 'r', 'h'), W('r', 'loss', 'x', 'loss'), W('r', 'nesz', 'x', 'nesz'), W('r', 'cell', 'x', 'cell'), W('v', 'looks', 'x', 'k'),
       W('x', 'pdk', 'u', 'p1'), W('l', 'pd', 'u', 'p2'),
@@ -470,7 +479,7 @@
     return (+v.toPrecision(a >= 1000 ? 6 : 4)).toLocaleString('en-US', { maximumFractionDigits: a >= 100 ? 1 : a >= 1 ? 3 : 5 });
   }
   const KEY = 'bhu-wb-1';
-  let g = null, res = {}, sel = null, selWire = null, cache = {};
+  let g = null, res = {}, sel = null, selWire = null, cache = {}, zoom = 1;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch (e) { /* storage full or blocked */ } };
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.blocks) return s; } catch (e) { /* ignore */ }
@@ -494,7 +503,7 @@
   function freeSpot(type) {
     const bd = $('wb_board'), cv = $('wb_canvas'), est = 40 + 21 * ((TYPES[type].in || []).length + (TYPES[type].out || []).length) + (type === 'region' ? 120 : 0);
     const rects = [...cv.querySelectorAll('.wbc')].map((el) => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]);
-    const x0 = bd.scrollLeft + 20, y0 = bd.scrollTop + 20, cols = Math.max(1, Math.floor((bd.clientWidth - 20) / 260));
+    const x0 = bd.scrollLeft / zoom + 20, y0 = bd.scrollTop / zoom + 20, cols = Math.max(1, Math.floor((bd.clientWidth / zoom - 20) / 260));
     for (let y = y0; y < y0 + 4000; y += 20) for (let c = 0; c < cols; c++) {
       const x = x0 + c * 260;
       if (!rects.some(([X, Y, W, H]) => x < X + W + 20 && X < x + 256 && y < Y + H + 20 && Y < y + est + 20)) return [x, y];
@@ -571,12 +580,39 @@
     let w = 900, h = 500;
     cv.querySelectorAll('.wbc').forEach((el) => { w = Math.max(w, el.offsetLeft + el.offsetWidth + 80); h = Math.max(h, el.offsetTop + el.offsetHeight + 80); });
     cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    applyZoom();
+  }
+  // ------------------------------------------------------------- zoom
+  function applyZoom() {
+    const cv = $('wb_canvas'), sz = $('wb_zoom'), bd = $('wb_board');
+    if (!sz) return;
+    cv.style.transform = zoom === 1 ? '' : `scale(${zoom})`;
+    cv.style.minWidth = bd.clientWidth / zoom + 'px'; cv.style.minHeight = bd.clientHeight / zoom + 'px';
+    sz.style.width = cv.offsetWidth * zoom + 'px'; sz.style.height = cv.offsetHeight * zoom + 'px';
+    if ($('wb_zr')) $('wb_zr').textContent = Math.round(zoom * 100) + '%';
+  }
+  // zoom keeping the board point under (cx, cy) on the screen in place
+  function setZoom(z, cx, cy) {
+    const bd = $('wb_board'), r = bd.getBoundingClientRect();
+    z = Math.max(0.3, Math.min(2, z));
+    if (cx === undefined) { cx = r.left + bd.clientWidth / 2; cy = r.top + bd.clientHeight / 2; }
+    const px = (bd.scrollLeft + cx - r.left) / zoom, py = (bd.scrollTop + cy - r.top) / zoom;
+    zoom = z; applyZoom();
+    bd.scrollLeft = px * zoom - (cx - r.left); bd.scrollTop = py * zoom - (cy - r.top);
+  }
+  function fitZoom() {
+    const bd = $('wb_board'), cv = $('wb_canvas');
+    let w = 0, h = 0;
+    cv.querySelectorAll('.wbc').forEach((el) => { w = Math.max(w, el.offsetLeft + el.offsetWidth + 20); h = Math.max(h, el.offsetTop + el.offsetHeight + 20); });
+    if (!w) { zoom = 1; applyZoom(); return; }
+    zoom = Math.max(0.3, Math.min(1.5, Math.min(bd.clientWidth / w, bd.clientHeight / h)));
+    applyZoom(); bd.scrollTo(0, 0);
   }
   function portXY(id, k, dir) {
     const el = $('wb_canvas').querySelector(`.pt[data-b="${id}"][data-k="${CSS.escape(k)}"][data-dir="${dir}"]`);
     if (!el) return null;
     const c = $('wb_canvas').getBoundingClientRect(), r = el.getBoundingClientRect();
-    return [r.left + r.width / 2 - c.left, r.top + r.height / 2 - c.top];
+    return [(r.left + r.width / 2 - c.left) / zoom, (r.top + r.height / 2 - c.top) / zoom];
   }
   const curve = (a, b) => { const dx = Math.max(40, Math.abs(b[0] - a[0]) / 2); return `M${a[0]},${a[1]} C${a[0] + dx},${a[1]} ${b[0] - dx},${b[1]} ${b[0]},${b[1]}`; };
   function renderWires(temp) {
@@ -781,7 +817,7 @@
   function bindBoard() {
     const cv = $('wb_canvas'), bd = $('wb_board');
     let drag = null, wire = null;
-    const local = (ev) => { const c = cv.getBoundingClientRect(); return [ev.clientX - c.left, ev.clientY - c.top]; };
+    const local = (ev) => { const c = cv.getBoundingClientRect(); return [(ev.clientX - c.left) / zoom, (ev.clientY - c.top) / zoom]; };
     cv.addEventListener('pointerdown', (ev) => {
       const pt = ev.target.closest('.pt');
       if (pt) {
@@ -832,10 +868,18 @@
       if (!t || !TYPES[t]) return;
       ev.preventDefault();
       const c = cv.getBoundingClientRect();
-      addBlock(t, null, null, [Math.max(0, Math.round(ev.clientX - c.left - 100)), Math.max(0, Math.round(ev.clientY - c.top - 14))]);
+      addBlock(t, null, null, [Math.max(0, Math.round((ev.clientX - c.left) / zoom - 100)), Math.max(0, Math.round((ev.clientY - c.top) / zoom - 14))]);
     });
+    bd.addEventListener('wheel', (ev) => {
+      if (!ev.ctrlKey && !ev.metaKey) return;
+      ev.preventDefault();
+      setZoom(zoom * Math.exp(-ev.deltaY * 0.0015), ev.clientX, ev.clientY);
+    }, { passive: false });
     document.addEventListener('keydown', (ev) => {
       if (!$('wb_board').offsetParent || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === '=' || ev.key === '+' || ev.key === '-' || ev.key === '0')) {
+        ev.preventDefault(); if (ev.key === '0') setZoom(1); else setZoom(zoom * (ev.key === '-' ? 1 / 1.2 : 1.2)); return;
+      }
       if (ev.key !== 'Delete' && ev.key !== 'Backspace') return;
       if (selWire !== null) { g.wires.splice(selWire, 1); selWire = null; refresh(); ev.preventDefault(); } else if (sel) { removeBlock(sel); ev.preventDefault(); }
     });
@@ -858,6 +902,11 @@
       ev.target.value = '';
     });
     $('wb_clear').addEventListener('click', () => { g = TEMPLATES.blank(); sel = null; refresh(); });
+    $('wb_zi').addEventListener('click', () => setZoom(zoom * 1.2));
+    $('wb_zo').addEventListener('click', () => setZoom(zoom / 1.2));
+    $('wb_zr').addEventListener('click', () => setZoom(1));
+    $('wb_zf').addEventListener('click', fitZoom);
+    $('wb_sim').addEventListener('click', () => { recompute(); if (root.BHU_SIM) root.BHU_SIM.open(B.SIM.scenario(g, res)); });
   }
 
   function recompute() { res = evaluate(g, null, { cache }); }
@@ -865,9 +914,11 @@
 
   function init() {
     g = load(); syncUid();
+    const sz = document.createElement('div'); sz.id = 'wb_zoom'; $('wb_board').appendChild(sz); sz.appendChild($('wb_canvas'));
     renderToolbox(); bindBoard(); bindBar();
     recompute(); renderCards(); tidy(); refresh();
     window.addEventListener('resize', () => { renderCards(); renderWires(); });
+    if (window.ResizeObserver) new ResizeObserver(() => applyZoom()).observe($('wb_board'));
     new MutationObserver(() => { renderCards(); renderWires(); renderInspector(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
   root.BHU_WB = { init, redraw: () => { if (!g) return; renderCards(); if (needTidy) { tidy(); save(); } renderWires(); } };

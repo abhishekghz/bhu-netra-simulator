@@ -18,7 +18,18 @@ and finding objects hidden under trees.
 A **Formula** block takes any expression, or one from the library (Hancock
 et al. 2021, Degnan 2002, Weissberger 1982, orbit and radar equations). Every
 variable becomes an input that can be wired. A **Region** block is drawn on a
-map. **Save** and **Open** keep a design as a JSON file.
+map. **Save** and **Open** keep a design as a JSON file. Zoom the board with
+− / + / Fit or Ctrl + mouse wheel.
+
+## Simulate
+
+Press **▶ Simulate** to fly the design: satellites move over a turning Earth
+(map or globe, real time up to 10 days a second), signals are drawn when a site
+comes into reach, data goes down to the ground station, and a region fills in
+as the swaths cross it. The side panel logs every look (distance, elevation,
+round trip, found or not) and compares the revisit flown with the formula.
+
+![Simulate](results/screenshots/simulate_map.png)
 
 Examples: *Map a region* · *Satellite to point distance* · *Radar + LiDAR:
 hidden vehicle* · *Formula from a paper*.
@@ -26,7 +37,7 @@ hidden vehicle* · *Formula from a paper*.
 ## Other tabs
 
 Constellation · Accuracy · Hidden targets · Terrain · Flood · Drone ·
-Mission · Validation (56 checks, run live) · About
+Mission · Validation (60 checks, run live) · About
 
 ## Python
 

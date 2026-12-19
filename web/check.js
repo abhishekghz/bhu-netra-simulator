@@ -7,6 +7,7 @@ require('./sites.js');
 require('./terrain.js');
 require('./drone.js');
 require('./workbench.js');
+require('./simulate.js');
 const { build } = require('./checks.js');
 
 let failed = 0;
