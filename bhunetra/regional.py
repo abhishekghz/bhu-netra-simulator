@@ -80,17 +80,17 @@ def duty_fraction(region: dict, altitude_m: float, inclination_deg: float) -> fl
 
 def duty_fraction_simulated(region: dict, altitude_m: float, inclination_deg: float, *,
                             days: float = 60, dt_s: float = 5.0, samples: int = 4) -> float:
-    """Fraction of time over the region, measured by flying random orbits (check)."""
+    """Fraction of time over the region, measured by flying orbits spread evenly in node and phase (check)."""
     return _duty(tuple(region["lat"]), tuple(region["lon"]), altitude_m, inclination_deg, days, dt_s, samples)
 
 
 @lru_cache(maxsize=None)
 def _duty(lat, lon, altitude_m, inclination_deg, days, dt_s, samples) -> float:
-    rng = np.random.default_rng(0)
+    # evenly spaced nodes and phases (golden-ratio steps) stand in for random orbits
     vals = [fraction_of_time_in_box(CircularOrbit(altitude_m, inclination_deg,
-                                                  float(rng.uniform(0, 360)), float(rng.uniform(0, 360))),
+                                                  360.0 * k / samples, (360.0 * 0.6180339887 * k) % 360.0),
                                     lat, lon, duration_s=days * 86400, dt_s=dt_s)
-            for _ in range(samples)]
+            for k in range(samples)]
     return float(np.mean(vals))
 
 

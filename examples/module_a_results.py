@@ -51,7 +51,7 @@ def swath_figure():
 
 def overlap_figure():
     """Measured cloud-free probability vs mean looks, against the two models."""
-    rng = np.random.default_rng(11)
+    rng = np.random.default_rng()
     lam, p_sim = [], []
     for n in range(1, 25):
         for _ in range(3):

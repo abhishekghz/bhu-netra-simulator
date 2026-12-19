@@ -274,7 +274,7 @@ def located(tile: Tile, target: HiddenTarget, s: Sampling) -> bool:
 def cfar_threshold(scene: HiddenScene, s: Sampling, p_fa: float, *, n_tiles: int | None = None,
                    rng=None) -> float:
     """z threshold giving false-alarm probability ``p_fa`` per target-free tile."""
-    rng = rng or np.random.default_rng(1)
+    rng = rng or np.random.default_rng()
     n_tiles = n_tiles or int(max(400, 20 / p_fa))
     zs = np.array([simulate_tile(scene, s, None, rng).stats["z_max"] for _ in range(n_tiles)])
     return float(np.quantile(zs, 1 - p_fa))
@@ -283,7 +283,7 @@ def cfar_threshold(scene: HiddenScene, s: Sampling, p_fa: float, *, n_tiles: int
 def detection_probability(scene: HiddenScene, s: Sampling, target: HiddenTarget, threshold: float,
                           *, n_tiles: int = 200, rng=None) -> float:
     """Fraction of tiles where the target is flagged in the right place."""
-    rng = rng or np.random.default_rng(2)
+    rng = rng or np.random.default_rng()
     hits = 0
     for _ in range(n_tiles):
         t = simulate_tile(scene, s, target, rng)
@@ -296,13 +296,13 @@ DEFAULT_SIZES = (0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30)
 
 def smallest_detectable(scene: HiddenScene, s: Sampling, *, height_m: float = 2.5,
                         reflectance_ratio: float = 1.0, p_fa: float = 0.01, p_d: float = 0.9,
-                        sizes=DEFAULT_SIZES, n_tiles: int = 200, seed: int = 1):
+                        sizes=DEFAULT_SIZES, n_tiles: int = 200, rng=None):
     """Smallest square target side [m] detected with probability >= p_d.
 
     Returns (side or None, threshold, {side: Pd}) using a bisection over ``sizes``
     (Pd rises with size).
     """
-    rng = np.random.default_rng(seed)
+    rng = rng or np.random.default_rng()
     thr = cfar_threshold(scene, s, p_fa, rng=rng)
     sizes = [x for x in sizes if x <= scene.tile_m / 2]
     pd = {}
@@ -365,13 +365,13 @@ def scores(y_true, y_pred) -> dict:
 
 
 def classifier_study(scene: HiddenScene, s: Sampling, target: HiddenTarget, *, p_fa: float = 0.01,
-                     n_train: int = 400, n_test: int = 400, seed: int = 5) -> dict:
+                     n_train: int = 400, n_test: int = 400, rng=None) -> dict:
     """Train the classifier and compare it with the CFAR detector on the same test tiles.
 
     Half the tiles hold a target. A detection by either method counts as
     correct on a target tile only if it is in the right place.
     """
-    rng = np.random.default_rng(seed)
+    rng = rng or np.random.default_rng()
     thr = cfar_threshold(scene, s, p_fa, rng=rng)
 
     def make(n):

@@ -48,7 +48,7 @@
   function designOrbits() {
     const { A } = app();
     if (!A || !A.r) return [];
-    const r = A.r, h = A.p.altitude_m, rng = B.makeRng(42);
+    const r = A.r, h = A.p.altitude_m, rng = B.pageRng('ground-track');
     return r.n_polar ? B.randomConstellation(r.n_polar, h, 90, rng).concat(B.randomConstellation(r.n_inclined, h, r.inclination_deg, rng))
       : B.randomConstellation(r.satellites, h, r.inclination_deg, rng);
   }
@@ -154,9 +154,8 @@
     const hh = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60);
     g.fillStyle = css('--muted'); g.font = '13px "Red Hat Text", sans-serif';
     g.fillText(`t = ${hh} h ${String(mm).padStart(2, '0')} min`, 8, 18);
-    $('u_worldnote').textContent = orbits.length ? `${orbits.length} satellites (magenta dots)${show.length < orbits.length ? `, orbits of ${show.length} drawn` : ''} at ${nfz(A.p.altitude_m / 1e3)} km, ` +
-      `${A.r.n_polar ? `${A.r.n_polar} polar (light rings) and ${A.r.n_inclined} inclined at ${A.r.inclination_deg}°` : `inclined at ${A.r.inclination_deg}°`}, spaced at random as in the sizing. ` +
-      `The Earth turns under the orbits. Drag to turn the globe. Cross-hair: the site in step 3${reg ? '; magenta box: the region' : ''}.` : '';
+    $('u_worldnote').textContent = orbits.length ? `${orbits.length} satellites at ${nfz(A.p.altitude_m / 1e3)} km, ` +
+      `${A.r.n_polar ? `${A.r.n_polar} polar + ${A.r.n_inclined} at ${A.r.inclination_deg}°` : `${A.r.inclination_deg}°`} · drag to turn` : '';
   }
   function drawWorld(tEnd) {
     const { css, S, regionObj, A } = app();
@@ -204,9 +203,7 @@
     const [sl, so] = siteLatLon();
     g.strokeStyle = css('--ink'); g.lineWidth = 2; g.beginPath(); g.arc(X(so), Y(sl), 6, 0, 2 * Math.PI); g.stroke();
     const hh = Math.floor(t1 / 3600), mm = Math.floor((t1 % 3600) / 60);
-    $('u_worldnote').textContent = orbits.length ? `${orbits.length} satellites${orbits.length > show.length ? ` (tracks of ${show.length} drawn)` : ''} at ${nfz(A.p.altitude_m / 1e3)} km, ` +
-      `${A.r.n_polar ? `${A.r.n_polar} polar and ${A.r.n_inclined} inclined at ${A.r.inclination_deg}°` : `inclined at ${A.r.inclination_deg}°`}, random spacing as in the sizing. ` +
-      `Ground tracks of the last ${S.u_window} h, ending ${hh} h ${mm} min after the start. Magenta dots: satellites now; circle: the site in step 3${reg ? '; magenta box: the region' : ''}.` : '';
+    $('u_worldnote').textContent = orbits.length ? `${orbits.length} satellites at ${nfz(A.p.altitude_m / 1e3)} km · tracks of the last ${S.u_window} h · t = ${hh} h ${mm} min` : '';
   }
   function drawSky() { if (app().S.u_view === 'map') drawWorld(U.t || undefined); else drawGlobe(U.t); }
   let anim = null;
@@ -278,7 +275,7 @@
     const theta = Math.max(0, Math.min(30, +S.u_point || 0)) * B.D2R;
     const halfMap = A.r.swath_m / 2, halfTask = Math.max(halfMap, A.p.altitude_m * Math.tan(theta));
     const all = sitePasses(orbits, lat, lon, win, halfTask, which);
-    const rng = B.makeRng(99), c = app().cloudA() / 100;
+    const rng = B.pageRng('cloud-looks'), c = app().cloudA() / 100;
     for (const p of all) { p.clear = rng.random() >= c; p.map = p.d <= halfMap; }
     const map = all.filter((p) => p.map), mapClear = map.filter((p) => p.clear), taskClear = all.filter((p) => p.clear);
     // expected cloud-free looks: mapping, over the whole period; tasked, within 30 days
@@ -332,9 +329,7 @@
     g.fillStyle = css('--muted'); g.strokeStyle = css('--line');
     for (let v = 0; v <= span + 0.01; v += stepU) { const x = X(v * unitD * 86400); g.beginPath(); g.moveTo(x, h - m.b); g.lineTo(x, h - m.b + 5); g.stroke(); g.fillText(String(v), Math.min(w - 20, x - 3), h - m.b + 18); }
     g.fillText(unitName[0].toUpperCase() + unitName.slice(1) + ' from the start' + (Z.win < Z.period - 1 ? ` (first ${fmtDays(Z.win)} of the ${nf(S.a_years)} yr period)` : ` (the whole ${nf(S.a_years)} yr refresh period)`), m.l, h - 4);
-    $('s_note').textContent = `Site at ${nf(Z.lat, 2)}°, ${nf(Z.lon, 2)}°. Magenta: cloud-free pass; grey: cloudy (each pass cloudy with probability ${nf(Z.c * 100, 0)} %). ` +
-      `A mapping satellite fires straight down, so it sees a point only when its narrow strip happens to cross it: the constellation is sized so that every point gets enough looks over the period, not so that any one point is seen often. ` +
-      `Pointing the laser off nadir lets nearby passes reach the site, at the price of the extra height error shown.`;
+    $('s_note').textContent = `Magenta: clear pass · grey: cloudy (${nf(Z.c * 100, 0)} %)`;
   }
 
   // ------------------------------------------------------------ 4. the space LiDAR at the site
@@ -353,9 +348,7 @@
       ['', nf(pPois(E.pdT, k30) * 100, 0) + ' %', `flagged within 30 days by pointing at it (${nf(k30, 0)} cloud-free looks expected)`],
       ['', nf((S.e_pfa / 100) * 1e6 / (E.sc.tile_m * E.sc.tile_m), 1), 'false alarms per km² to sort out'],
     ].map(([cl, b, x]) => `<div class="${cl}"><b>${b}</b><span>${x}</span></div>`).join('');
-    $('d_note').innerHTML = `One look at a ${nf(E.sc.tile_m)} m patch around the site: ${E.ex.x.length} laser shots, ${nf(E.s.footprint_m)} m footprints every ${nf(E.s.spacing_m)} m. ` +
-      `Magenta fill: more returns than the forest alone gives in the band between ground and crowns. Dashed box: the hidden object. Thick box: the strongest cell, <b style="color:${det ? css('--accent') : 'inherit'}">${det ? 'flagged: the object is found in the right place' : 'not flagged on this look'}</b>. ` +
-      `Looks are treated as independent (new shot positions, new photon counts).`;
+    $('d_note').innerHTML = `${E.ex.x.length} shots · dashed: object · thick: strongest cell · <b style="color:${det ? css('--accent') : 'inherit'}">${det ? 'flagged' : 'not flagged'}</b>`;
   }
 
   // ------------------------------------------------------------ 5. UAV LiDAR confirmation
@@ -367,7 +360,7 @@
     const s = Object.assign({}, UAV, { band_low_m: S.e_blo });
     const t = E.t;
     await tick();
-    const ex = B.simulateTile(sc, s, t, B.makeRng(Math.round(S.e_seed) + 7));
+    const ex = B.simulateTile(sc, s, t, B.pageRng('hidden-example'));
     const cm = 0.5, nc = Math.floor(sc.tile_m / cm);
     const K = new Float64Array(nc * nc), M = new Float64Array(nc * nc), Vv = new Float64Array(nc * nc);
     for (let j = 0; j < ex.x.length; j++) {
@@ -393,7 +386,7 @@
     }
     const found = z[best] > 5 && cells >= 3;
     // height of the object from the photons in the band over those cells
-    const rng = B.makeRng(3), hz = [];
+    const rng = B.pageRng('haze'), hz = [];
     const [lo, hi] = B.band(sc, s);
     for (let j = 0; j < ex.x.length && hz.length < 400; j++) {
       const i = Math.floor(ex.x[j] / cm), jj = Math.floor(ex.y[j] / cm);
@@ -434,8 +427,7 @@
       ['', nf(Q.ex.x.length / (Q.sc.tile_m * Q.sc.tile_m), 0), 'shots per m² from the drone'],
     ].map(([cl, b, x]) => `<div class="${cl}"><b>${b}</b><span>${x}</span></div>`).join('')
       : `<p class="msg">The drone survey did not single out the object here (strongest cell z = ${nf(Q.z[Q.best], 1)}). Try another object or less canopy on the RQ3 tab.</p>`;
-    $('v_note').textContent = `A ${nf(Q.sc.tile_m)} m square flown over the flagged spot: ${nf(UAV.footprint_m)} m footprints every ${nf(UAV.spacing_m)} m, ${UAV.passes} flight lines, ${UAV.photons_per_shot} photons per shot, ` +
-      `same forest as RQ3. Each pixel is half a metre; magenta means more returns between ground and crowns than the forest gives. Dashed: the true object; solid: the outline the survey measures.`;
+    $('v_note').textContent = `Dashed: true object · solid: measured outline`;
   }
   // ------------------------------------------------------------ 2. how the map fills in
   async function computeFill() {
@@ -476,7 +468,7 @@
       }
     }
     passes.sort((a, b) => a.t - b.t);
-    const rng = B.makeRng(77);
+    const rng = B.pageRng('usecase-scene');
     let cloudy = 0;
     const G = 7, field = new Float32Array(n * n);
     for (let p = 0; p < passes.length; p++) {
@@ -538,8 +530,7 @@
     g.fillStyle = css('--ink'); g.font = '13px "Red Hat Text", sans-serif';
     g.fillText(`${nf(F.L / 1000, 1)} km`, ox + 6, side - 8);
     const share = mapped / (F.n * F.n);
-    $('u_fillnote').textContent = `A ${nf(F.L / 1000, 1)} km square at ${nf(F.lat, 1)}° latitude (the hardest one). ${F.passes} passes crossed it in ${nf(S.a_years)} yr; ` +
-      `about ${nf(100 * F.cloudy / Math.max(1, F.passes), 0)} % were mostly cloudy. Blue: ground mapped at least once without cloud by ${nf(S.u_time, 0)} % of the period: ${nf(share * 100, 1)} % of the square (target ${nf(S.a_pobs, 0)} %).`;
+    $('u_fillnote').textContent = `${F.passes} passes · ${nf(share * 100, 1)} % mapped (target ${nf(S.a_pobs, 0)} %)`;
     // curve
     const pts = [];
     const ts = Array.from(F.first).filter(isFinite).sort((a, b) => a - b);

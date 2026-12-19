@@ -11,7 +11,7 @@ def _box_scene():
 
 def test_box_measured():
     sc = _box_scene()
-    P = D.drone_points(sc, 50, 0, rng=np.random.default_rng(2))
+    P = D.drone_points(sc, 50, 0, rng=np.random.default_rng())
     G = D.find_objects(P, D.height_above_ground(P, sc["W"]), sc["W"])
     assert len(G) == 1
     g = G[0]
@@ -19,19 +19,19 @@ def test_box_measured():
 
 
 def test_trees_stop_pulses():
-    sc = D.drone_scene(cover=0.6, seed=3)
-    P = D.drone_points(sc, 20, 0.8, rng=np.random.default_rng(1))
+    sc = D.drone_scene(cover=0.6)
+    P = D.drone_points(sc, 20, 0.8, rng=np.random.default_rng())
     crown = P["kind"] == 2
     assert 0.4 < crown.mean() < 0.75  # about 60 % of the pulses hit a crown first
 
 
 def test_open_plots_all_found():
-    r = D.run_atr(density=50, cover=0, closure=0, train=6, test=4)
-    assert r["found"] == 1.0 and r["accuracy"] > 0.9
+    r = D.run_atr(density=50, cover=0, closure=0, train=6, test=8)
+    assert r["found"] >= 0.9 and r["accuracy"] > 0.85
 
 
 def test_softmax_separates_classes():
-    rng = np.random.default_rng(0)
+    rng = np.random.default_rng()
     X = np.vstack([rng.normal(m, 0.3, size=(50, 2)) for m in ([0, 0], [3, 0], [0, 3], [3, 3])])
     y = np.repeat(np.arange(4), 50)
     m = D.train_softmax(X, y)

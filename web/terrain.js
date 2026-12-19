@@ -62,8 +62,8 @@
   // little small-scale relief. Trees as in the canopy height map: each 10 m cell holds a tree
   // with the mapped cover share, at the mapped height.
   function truthTerrain(site, o) {
-    o = Object.assign({ res: 10, relief: 0.15, seed: 1 }, o || {});
-    const rng = B.makeRng(o.seed);
+    o = Object.assign({ res: 10, relief: 0.15 }, o || {});
+    const rng = o.rng || B.makeRng();
     const z = resample(site.ground, site.n, site.res, o.res), n = Math.round(site.L / o.res);
     const rel = smoothField(n, 6, rng), pick = smoothField(n, 2, rng), th = smoothField(n, 3, rng), tree = new Float32Array(n * n);
     const cover = resample(site.cover, site.n, site.res, o.res), height = resample(site.height, site.n, site.res, o.res);
@@ -185,8 +185,9 @@
   }
   // Today's free DEM: the site's 30 m Copernicus surface model as published (ground plus trees
   // and buildings), with an optional smooth extra height error of standard deviation `sigma`.
-  function freeDem(site, sigma, seed) {
-    const n = site.n, rng = B.makeRng(seed || 3), e = smoothField(n, 8, rng), z = new Float32Array(n * n);
+  function freeDem(site, sigma, rng) {
+    rng = rng || B.makeRng();
+    const n = site.n, e = smoothField(n, 8, rng), z = new Float32Array(n * n);
     for (let k = 0; k < n * n; k++) z[k] = site.ground[k] + site.surf[k] + sigma * e[k];
     return { n, res: site.res, L: site.L, z };
   }

@@ -162,12 +162,13 @@ def fraction_of_time_in_box(orbit: CircularOrbit, lat_range, lon_range, *,
 
 
 def random_constellation(n: int, altitude_m: float, inclination_deg: float,
-                         rng: np.random.Generator) -> list[CircularOrbit]:
+                         rng: np.random.Generator | None = None) -> list[CircularOrbit]:
     """``n`` satellites with random nodes and phases (no designed spacing).
 
     Averaging coverage over many such draws gives a geometry-independent
     estimate, free of the ground-track resonances a single regular pattern can hit.
     """
+    rng = rng or np.random.default_rng()
     raan = rng.uniform(0, 360, n)
     u0 = rng.uniform(0, 360, n)
     return [CircularOrbit(altitude_m, inclination_deg, float(a), float(b)) for a, b in zip(raan, u0)]

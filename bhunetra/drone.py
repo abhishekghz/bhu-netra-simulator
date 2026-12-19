@@ -22,9 +22,9 @@ from scipy import ndimage
 CLASSES = ("vehicle", "tent", "person", "bush")
 
 
-def drone_scene(size=40.0, cover=0.6, objects=8, nets=0.5, seed=1):
+def drone_scene(size=40.0, cover=0.6, objects=8, nets=0.5, rng=None):
     """Ground plane with gentle bumps, round tree crowns covering ``cover``, and objects."""
-    rng = np.random.default_rng(seed)
+    rng = rng or np.random.default_rng()
     g = dict(a=rng.uniform(-0.03, 0.03), b=rng.uniform(-0.03, 0.03), p=rng.uniform(0, 6.3), q=rng.uniform(0, 6.3))
     objs = []
     tries = 0
@@ -85,7 +85,7 @@ def object_height(t, x, y, u):
 
 def drone_points(sc, density=50.0, closure=0.8, sigma=0.03, rng=None):
     """Returns x, y, z and kind (0 ground, 1 object, 2 crown) of every return."""
-    rng = rng or np.random.default_rng(0)
+    rng = rng or np.random.default_rng()
     W = sc["W"]
     n = int(round(density * W * W))
     x, y = rng.random(n) * W, rng.random(n) * W
@@ -197,13 +197,13 @@ def classify(model, f):
     return int(np.argmax(z))
 
 
-def run_atr(density=50.0, closure=0.8, cover=0.6, nets=0.5, train=20, test=10, seed=1):
+def run_atr(density=50.0, closure=0.8, cover=0.6, nets=0.5, train=20, test=10):
     """Train on ``train`` plots, test on ``test`` new ones. Returns the confusion table (rows:
     true class; columns: predicted class, then 'not found'), accuracy and share found."""
-    rng = np.random.default_rng(seed + 100)
+    rng = np.random.default_rng()
 
-    def scan(s):
-        sc = drone_scene(cover=cover, nets=nets, seed=s)
+    def scan():
+        sc = drone_scene(cover=cover, nets=nets, rng=rng)
         P = drone_points(sc, density, closure, rng=rng)
         G = find_objects(P, height_above_ground(P, sc["W"]), sc["W"])
         for g in G:
@@ -212,16 +212,16 @@ def run_atr(density=50.0, closure=0.8, cover=0.6, nets=0.5, train=20, test=10, s
         return sc, G
 
     X, y = [], []
-    for s in range(train):
-        for g in scan(seed * 1000 + s)[1]:
+    for _ in range(train):
+        for g in scan()[1]:
             if g["truth"] >= 0:
                 X.append(g["f"])
                 y.append(g["truth"])
     model = train_softmax(X, y)
     conf = np.zeros((4, 5), int)
     extra = 0
-    for s in range(test):
-        sc, G = scan(seed * 1000 + 500 + s)
+    for _ in range(test):
+        sc, G = scan()
         hit = set()
         for g in G:
             g["pred"] = classify(model, g["f"])

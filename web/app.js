@@ -79,7 +79,6 @@
       { legend: 'Detector', fields: [
         F('e_blo', 'Band starts above ground', 'm', 1, { min: 0.1 }), F('e_pfa', 'False alarms per tile', '%', 1, { min: 0.1, max: 50 }),
         F('e_pd', 'Detection wanted', '%', 90, { min: 10, max: 99.9 }), F('e_ntiles', 'Tiles per size', '', 200, { min: 20, step: 10 }),
-        F('e_seed', 'Random seed', '', 1, { step: 1 }),
       ] },
     ],
   };
@@ -269,8 +268,6 @@
       ['', r ? (r.n_polar ? `${r.n_polar} + ${r.n_inclined}` : `${r.inclination_deg}°`) : '–', r && r.n_polar ? `polar + inclined at ${r.inclination_deg}°` : (r && r.inclination_deg >= 90 ? 'one polar shell' : 'one inclined shell')],
       ['', cost >= 1000 ? 'US$ ' + nf(cost / 1000, 1) + ' bn' : 'US$ ' + nf(cost, 0) + ' M', `at US$ ${nf(S.a_cost, 0)} M per satellite`],
     ].map(([c, b, s]) => `<div class="${c}"><b>${b}</b><span>${s}</span></div>`).join('');
-    $('k1').textContent = nf(n, 0);
-    $('k1s').textContent = `${nf(S.a_res)} m map of ${regName} every ${nf(S.a_years)} yr`;
     const ppy = B.passesPerYear(p.altitude_m, +S.a_ppo);
     const rows = [
       ['Energy per shot', nf(e * 1e3, 3) + ' mJ'], ['Pulse rate for one track', nf(B.prrSingleTrack(S.a_res, p.altitude_m), 0) + ' Hz'],
@@ -311,7 +308,7 @@
     await tick();
     const circ = 2 * Math.PI * B.R_EARTH_MEAN * Math.cos(lat * B.D2R);
     const nBins = Math.min(4e6, Math.ceil(circ / (r.swath_m / 10)));
-    const rng = B.makeRng(42), runs = [];
+    const rng = B.makeRng(), runs = [];
     for (let k = 0; k < nRuns; k++) { runs.push(B.cloudFreeStats(B.latitudeMultiplicity(orbits(rng), lat, r.swath_m, dur, nBins, which), cloudA() / 100)); await tick(); }
     const mean = runs.reduce((a, x) => a + x.p, 0) / runs.length;
     const hist = runs[0].hist.map((_, i) => runs.reduce((a, x) => a + x.hist[i], 0) / runs.length);
@@ -344,8 +341,6 @@
       ['', nf(lb.detection_probability * 100, 1) + ' %', 'chance of finding the ground'],
       ['', nf(bs * 100, 1) + ' %', 'canopy cover it can see through (beam sensitivity)'],
     ].map(([c, b, s]) => `<div class="${c}"><b>${b}</b><span>${s}</span></div>`).join('');
-    $('k2').textContent = '± ' + nf(geo.vertical_m, 2) + ' m';
-    $('k2s').textContent = `${S.b_light}, ${nf(S.b_slope)}° slope, ${nf(S.b_cc)} % canopy`;
     const v = B.groundSpeed(se.altitude_m) / se.rep_rate_hz;
     const rows = [
       ['Footprint diameter', nf(lb.footprint_m, 1) + ' m'], ['Along-track shot spacing', nf(v, 2) + ' m'],
@@ -381,7 +376,7 @@
   async function mcB() {
     $('b_mc').disabled = true; $('b_mcout').innerHTML = '<p class="note">Simulating…</p>'; await tick();
     const lb0 = B.linkBudget(Bres.se, sceneB({ slope_deg: 0 }));
-    const o = { sigma_time_s: 2 * lb0.range_precision_m / B.C_LIGHT, sigma_pointing_rad: S.b_point * B.ARCSEC, sigma_position_m: S.b_pos / 100, slope_deg: S.b_slope, n: 20000, seed: 9 };
+    const o = { sigma_time_s: 2 * lb0.range_precision_m / B.C_LIGHT, sigma_pointing_rad: S.b_point * B.ARCSEC, sigma_position_m: S.b_pos / 100, slope_deg: S.b_slope, n: 20000 };
     const mc = B.monteCarloErrors(25, 82, Bres.se.altitude_m, o);
     const eb = B.errorBudget(Bres.se.altitude_m, lb0.range_precision_m, o.sigma_pointing_rad, o.sigma_position_m, S.b_slope);
     $('b_mcout').innerHTML = `<table><thead><tr><th>Error (1σ)</th><th>Budget</th><th>Monte Carlo</th></tr></thead><tbody>
@@ -421,7 +416,7 @@
     if (hi <= lo || shots > 40000) return;
     $('e_run').disabled = true; $('e_run').textContent = 'Run';
     const prog = $('e_prog'); prog.hidden = false; prog.value = 0;
-    const rng = B.makeRng(Math.round(S.e_seed));
+    const rng = B.makeRng();
     const pfa = S.e_pfa / 100, nT = Math.round(S.e_ntiles);
     // 1. threshold from target-free tiles
     const zs = [], absent = [];
@@ -453,7 +448,7 @@
     const cf = B.scores(yTe, test.map((tl, i) => tl.stats.z_max > thr && loc[i]));
     const pdT = cf.recall;
     // 4. one example tile for the pictures
-    const ex = B.simulateTile(sc, s, t, B.makeRng(Math.round(S.e_seed) + 99));
+    const ex = B.simulateTile(sc, s, t, B.pageRng('rq3-example'));
     prog.value = 1; prog.hidden = true; $('e_run').disabled = false;
     const need = S.e_pd / 100;
     const firstOk = curve.find((c) => c[1] >= need);
@@ -471,14 +466,11 @@
       ['', nf(ai.f1, 2), 'F1 score of the AI classifier on it'],
       ['', nf(pfaKm2, 1), 'false alarms per km² (set by the detector)'],
     ].map(([c, b, x]) => `<div class="${c}"><b>${b}</b><span>${x}</span></div>`).join('');
-    $('k3').textContent = smallest === null ? 'none' : nf(smallest) + ' m';
-    $('k3s').textContent = `${nf(s.footprint_m)} m footprint, ${nf(s.spacing_m)} m spacing, ${nf(sc.canopy_cover * 100, 0)} % canopy`;
     const row = (name, r) => `<tr><td>${esc(name)}</td><td class="n">${nf(r.accuracy, 3)}</td><td class="n">${nf(r.precision, 3)}</td><td class="n">${nf(r.recall, 3)}</td><td class="n">${nf(r.f1, 3)}</td></tr>`;
     $('e_tab').innerHTML = `<thead><tr><th>Method</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>
       ${row('CFAR detector (z > ' + nf(thr, 2) + ')', cf)}${row('AI classifier (logistic regression)', ai)}
       <tr><td>DSJ 2026 CNN, through-wall radar</td><td class="n">0.891</td><td class="n">–</td><td class="n">–</td><td class="n">0.943</td></tr></tbody>`;
-    $('e_chartnote').textContent = `Square targets ${nf(t.height_m)} m tall; ${nf(S.e_ntiles, 0)} tiles per size; false alarms fixed at ${nf(S.e_pfa)} % of target-free tiles. ` +
-      (smallest === null ? 'No size up to half the tile reaches the wanted detection.' : `Smallest reaching ${nf(need * 100, 0)} %: ${nf(smallest)} m.`);
+    $('e_chartnote').textContent = smallest === null ? 'No size reaches the wanted detection.' : `Smallest at ${nf(need * 100, 0)} %: ${nf(smallest)} m`;
     drawE();
   }
   function drawE() {
@@ -500,7 +492,7 @@
     const { g, w, h } = prepCanvas(cv || $('e_top'));
     const size = Math.min(w, h) - 20, ox = (w - size) / 2, oy = 10, k = size / sc.tile_m;
     g.fillStyle = css('--panel'); g.fillRect(ox, oy, size, size);
-    const rng = B.makeRng(7);
+    const rng = B.pageRng('crowns');
     g.fillStyle = css('--canopy'); g.globalAlpha = 0.22;
     const crowns = Math.round(sc.canopy_cover * sc.tile_m * sc.tile_m / 28);
     for (let i = 0; i < crowns; i++) { g.beginPath(); g.arc(ox + rng.uniform(0, size), oy + rng.uniform(0, size), 3 * k, 0, 2 * Math.PI); g.fill(); }
@@ -526,8 +518,7 @@
     g.strokeRect(ox + st.best_cell_centre[0] * k - cm / 2, oy + st.best_cell_centre[1] * k - cm / 2, cm, cm);
     g.strokeStyle = css('--line'); g.lineWidth = 1; g.strokeRect(ox, oy, size, size);
     if (cv) return det;
-    $('e_topnote').textContent = `${nf(sc.tile_m)} m tile, ${ex.x.length} shots. Circles are footprints; magenta fill shows extra returns between ground and canopy. ` +
-      `Dashed box: the hidden target. Thick box: the strongest cell (z = ${nf(st.z_max, 1)}, threshold ${nf(thr, 1)}): ${det ? 'detected in the right place' : 'not detected'}.`;
+    $('e_topnote').textContent = `Dashed: target · thick: strongest cell (z ${nf(st.z_max, 1)} / ${nf(thr, 1)}) · ${det ? 'detected' : 'not detected'}`;
   }
   function drawSide(cv, T) {
     const { sc, s, t, ex } = T || E;
@@ -542,7 +533,7 @@
     const strip = Math.max(s.spacing_m / 2, Math.min(s.footprint_m / 2, 3));
     const idx = []; for (let j = 0; j < ex.x.length; j++) if (Math.abs(ex.y[j] - yc) <= strip) idx.push(j);
     const per = Math.max(4, Math.min(60, Math.floor(5000 / Math.max(1, idx.length))));
-    const rng = B.makeRng(11);
+    const rng = B.pageRng('profile');
     const col = { crown: css('--canopy'), understory: css('--s3'), target: css('--accent'), ground: css('--soil') };
     const spread = Math.min(s.footprint_m / 4, s.spacing_m / 3);
     for (const j of idx) {
@@ -569,7 +560,7 @@
     let done = 0;
     for (const d of D) for (const sp of SP) {
       const s = Object.assign({}, base, { footprint_m: d, spacing_m: sp });
-      res[d + ',' + sp] = B.smallestDetectable(sc, s, { height_m: S.e_h, reflectance_ratio: S.e_rr, p_fa: S.e_pfa / 100, p_d: S.e_pd / 100, n_tiles: 120, seed: Math.round(S.e_seed) }).side;
+      res[d + ',' + sp] = B.smallestDetectable(sc, s, { height_m: S.e_h, reflectance_ratio: S.e_rr, p_fa: S.e_pfa / 100, p_d: S.e_pd / 100, n_tiles: 120 }).side;
       prog.value = ++done / (D.length * SP.length);
       await tick();
     }
@@ -604,19 +595,19 @@
   }
 
   // ------------------------------------------------------------------ routing and start
-  const VIEWS = ['rq1', 'rq2', 'rq3', 'terrain', 'flood', 'drone', 'usecase', 'validation', 'about'];
+  const VIEWS = ['workbench', 'rq1', 'rq2', 'rq3', 'terrain', 'flood', 'drone', 'usecase', 'validation', 'about'];
   function route() {
-    const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'rq1';
+    const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'workbench';
     document.querySelectorAll('section[data-view]').forEach((s) => s.classList.toggle('on', s.dataset.view === v));
     document.querySelectorAll('nav a').forEach((a) => a.setAttribute('aria-current', a.getAttribute('href') === '#' + v ? 'page' : 'false'));
     if (v === 'validation' && !V) runV();
     if (v === 'usecase') requestAnimationFrame(() => window.BHU_USECASE.refresh());
     if (v === 'terrain' || v === 'flood') requestAnimationFrame(() => window.BHU_TERRAIN.show(v));
     if (v === 'drone') requestAnimationFrame(() => window.BHU_DRONE.show());
+    if (v === 'workbench' && window.BHU_WB) requestAnimationFrame(() => window.BHU_WB.redraw());
     requestAnimationFrame(() => charts.forEach((f) => f()));
   }
   window.addEventListener('hashchange', route);
-  document.querySelectorAll('.kpi').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.go; }));
 
   window.BHU_APP = {
     get A() { return A; }, get Bres() { return Bres; }, get E() { return E; },
@@ -627,6 +618,7 @@
   window.BHU_USECASE.init();
   window.BHU_TERRAIN.init();
   window.BHU_DRONE.init();
+  if (window.BHU_WB) window.BHU_WB.init();
   renderForm('a'); renderForm('b'); renderForm('e');
   bindForm('a', computeA); bindForm('b', computeB); bindForm('e', () => { $('e_run').textContent = 'Run with new inputs'; });
   chart($('a_chart'), drawA); chart($('b_chart1'), drawB); chart($('e_chart'), drawE);

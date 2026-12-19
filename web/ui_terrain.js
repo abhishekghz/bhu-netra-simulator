@@ -61,11 +61,11 @@
     $('t_run').disabled = true; $('t_big').innerHTML = '<p class="msg">Simulating…</p>';
     await tick();
     const site = B.decodeSite(S.t_site), L = laser();
-    const T = B.truthTerrain(site, { seed: 1 });
+    const T = B.truthTerrain(site, { rng: B.pageRng('terrain-' + S.t_site) });
     const o = { res: +S.t_res, spacing: +S.t_res, footprint: L.footprint, sigma: L.sigma, closure: S.t_closure / 100, photons: L.photons, threshold: L.threshold, clear: S.t_clear / 100 };
-    const Li = B.lidarDem(T, o, B.makeRng(5));
+    const Li = B.lidarDem(T, o, B.pageRng('lidar-shots'));
     await tick();
-    const F = B.freeDem(site, S.t_free, 3);
+    const F = B.freeDem(site, S.t_free, B.pageRng('free-dem-' + S.t_site));
     const cL = B.compareDem(Li.D, T), cF = B.compareDem(F, T);
     const zs = Array.from(T.z).sort((a, b) => a - b), lo = zs[Math.floor(zs.length * 0.01)], hi = zs[Math.floor(zs.length * 0.99)] + 1;
     R = { site, T, Li, F, cL, cF, lo, hi, o, L };
@@ -125,7 +125,7 @@
     const arrivalAI = (H, key) => {
       const ratio = nT / H.n, k = Math.round(ratio);
       const truthOn = (s) => { const w = truthAt(s), m = B.blockMean(w, nT, k), out = new Uint8Array(m.length); for (let c = 0; c < m.length; c++) out[c] = m[c] > 0.5 ? 1 : 0; return out; };
-      const model = B.trainFloodModel(H, truthOn, [0.5, 1.5, 2.5, 3.5, 4.5], B.makeRng(key === 'L' ? 21 : 22), 3000);
+      const model = B.trainFloodModel(H, truthOn, [0.5, 1.5, 2.5, 3.5, 4.5], B.pageRng('flood-model-' + key), 3000);
       const t = new Float32Array(H.n * H.n).fill(Infinity);
       for (let q = 1; q <= steps; q++) { const s = peak * q / steps, w = B.predictFlood(model, H, s); for (let c = 0; c < t.length; c++) if (w[c] && t[c] === Infinity) t[c] = s / rate; }
       return t;

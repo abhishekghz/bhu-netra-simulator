@@ -6,6 +6,19 @@ swaths. They are model results under the assumptions listed in
 [SIMULATOR.md](SIMULATOR.md). Each can be reproduced in `web/index.html` or
 with the Python package.
 
+## Workbench
+
+| Example | Result |
+|---|---|
+| Map a region (India, 30 m, every year) | 51 satellites at 38° |
+| Satellite at 500 km, point 306 km away on the ground | 592 km line of sight, 56° elevation, 33 m footprint, ± 0.53 m height |
+| 12 radar satellites at 550 km, 45°, pointing ± 30° | revisit about 2.3 h at 26° N |
+| L-band radar, change detection, vehicle under 10 m crowns | about 52 % in one look, over 99 % within a day |
+
+![Map a region](results/screenshots/workbench_region.png)
+![Distance](results/screenshots/workbench_distance.png)
+![Formula from a paper](results/screenshots/workbench_formula.png)
+
 ## RQ1: how many satellites
 
 The simulator reproduces all 20 cells of Hancock et al. (2021), Table 3

@@ -1,10 +1,12 @@
 // Run every validation check from the command line:  node web/check.js
 // Exit code 0 when all pass.
 const B = require('./core.js');
+require('./radar.js');
 require('./reference.js');
 require('./sites.js');
 require('./terrain.js');
 require('./drone.js');
+require('./workbench.js');
 const { build } = require('./checks.js');
 
 let failed = 0;

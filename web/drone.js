@@ -10,10 +10,10 @@
   const CLASSES = ['vehicle', 'tent', 'person', 'bush'];
 
   // ------------------------------------------------------------ the scene
-  // o: {size, cover, seed, objects}; returns ground plane, crowns and objects
+  // o: {size, cover, objects, nets, rng}; returns ground plane, crowns and objects
   function droneScene(o) {
-    o = Object.assign({ size: 40, cover: 0.6, objects: 8, nets: 0.5, seed: 1 }, o || {});
-    const rng = B.makeRng(o.seed), W = o.size;
+    o = Object.assign({ size: 40, cover: 0.6, objects: 8, nets: 0.5 }, o || {});
+    const rng = o.rng || B.makeRng(), W = o.size;
     const g = { a: rng.uniform(-0.03, 0.03), b: rng.uniform(-0.03, 0.03), p: rng.uniform(0, 6.3), q: rng.uniform(0, 6.3) };
     const objs = [];
     for (let k = 0, tries = 0; k < o.objects && tries < 500; tries++) {
@@ -178,22 +178,22 @@
   function classify(model, f) { const p = softmax(model.W, f.map((v, j) => (v - model.mean[j]) / model.std[j])); return { k: p.indexOf(Math.max(...p)), p }; }
 
   // ------------------------------------------------------------ whole run: train, then test
-  // o: {density, closure, cover, train, test (scenes), seed}
+  // o: {density, closure, cover, train, test (scenes)}
   function runAtr(o) {
-    o = Object.assign({ density: 50, closure: 0.8, cover: 0.6, nets: 0.5, train: 20, test: 10, seed: 1 }, o || {});
-    const rng = B.makeRng(o.seed + 100);
-    const scan = (seed) => {
-      const sc = droneScene({ cover: o.cover, nets: o.nets, seed }), P = dronePoints(sc, o, rng), hag = heightAboveGround(P, sc.W), G = findObjects(P, hag, sc.W);
+    o = Object.assign({ density: 50, closure: 0.8, cover: 0.6, nets: 0.5, train: 20, test: 10 }, o || {});
+    const rng = B.makeRng();
+    const scan = () => {
+      const sc = droneScene({ cover: o.cover, nets: o.nets, rng }), P = dronePoints(sc, o, rng), hag = heightAboveGround(P, sc.W), G = findObjects(P, hag, sc.W);
       for (const g of G) { const t = truthOf(sc, g); g.truth = t ? CLASSES.indexOf(t.cls) : -1; }
       return { sc, P, hag, G };
     };
     const X = [], y = [];
-    for (let s = 0; s < o.train; s++) for (const g of scan(o.seed * 1000 + s).G) if (g.truth >= 0) { X.push(g.f); y.push(g.truth); }
+    for (let s = 0; s < o.train; s++) for (const g of scan().G) if (g.truth >= 0) { X.push(g.f); y.push(g.truth); }
     const model = trainSoftmax(X, y, 4);
     const conf = Array.from({ length: 4 }, () => new Array(5).fill(0)), scenes = []; // last column: not found
     let extra = 0;
     for (let s = 0; s < o.test; s++) {
-      const r = scan(o.seed * 1000 + 500 + s);
+      const r = scan();
       const hit = new Set();
       for (const g of r.G) {
         g.pred = classify(model, g.f).k;

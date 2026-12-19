@@ -32,7 +32,7 @@ def test_hand_on_v_valley():
 
 
 def test_ground_filter_removes_trees():
-    rng = np.random.default_rng(4)
+    rng = np.random.default_rng()
     L, sp = 1200.0, 30.0
     yy, xx = np.mgrid[15:L:sp, 15:L:sp]
     tree = rng.random(xx.shape) < 0.3

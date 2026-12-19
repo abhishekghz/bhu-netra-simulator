@@ -39,17 +39,17 @@ def test_expected_counts_bookkeeping():
 
 def test_false_alarm_rate_is_calibrated():
     scene, s = E.HiddenScene(), E.Sampling()
-    thr = E.cfar_threshold(scene, s, 0.05, n_tiles=600, rng=np.random.default_rng(10))
-    rng = np.random.default_rng(11)
-    fa = np.mean([E.simulate_tile(scene, s, None, rng).stats["z_max"] > thr for _ in range(600)])
+    thr = E.cfar_threshold(scene, s, 0.05, n_tiles=2000, rng=np.random.default_rng())
+    rng = np.random.default_rng()
+    fa = np.mean([E.simulate_tile(scene, s, None, rng).stats["z_max"] > thr for _ in range(2000)])
     assert 0.025 < fa < 0.08
 
 
 def test_detection_rises_with_target_size():
     scene, s = E.HiddenScene(), E.Sampling()
-    thr = E.cfar_threshold(scene, s, 0.01, rng=np.random.default_rng(3))
+    thr = E.cfar_threshold(scene, s, 0.01, rng=np.random.default_rng())
     pd = [E.detection_probability(scene, s, E.HiddenTarget(L, L, 2.5), thr, n_tiles=120,
-                                  rng=np.random.default_rng(4)) for L in (1, 6, 20)]
+                                  rng=np.random.default_rng()) for L in (1, 6, 20)]
     assert pd[0] < 0.15 and pd[0] <= pd[1] <= pd[2] and pd[2] > 0.95
 
 

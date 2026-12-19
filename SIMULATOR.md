@@ -8,18 +8,27 @@ drone recognition of what is hidden under trees.
 
 **Use it in a browser:** open `web/index.html`. The website needs no server
 and no install and works offline; to share it, send the `web` folder (or a zip
-of it). Its Validation tab runs 39 checks live. Tabs: RQ1, RQ2, RQ3, Terrain,
-Flood, Drone, the Mission view (region → satellites on a 3D globe → passes over
-a site → space LiDAR flag → drone confirmation), Validation, and About.
+of it). Its Validation tab runs 56 checks live.
+
+The first tab is the **Workbench**: pick blocks from a toolbox (satellite,
+region, ground point, LiDAR, radar, cloud, revisit, distance, detection,
+formula, display, sweep plot), join them with wires and read the results.
+A Formula block takes any expression or one from the formula library
+(Hancock et al. 2021, Degnan 2002, Weissberger 1982, radar and orbit
+equations); each variable of the formula becomes an input that can be wired.
+Examples: mapping a region, satellite-to-point distance, radar + LiDAR for a
+hidden vehicle, a formula from a paper. Designs can be saved and opened as
+JSON files. The other tabs: Constellation, Accuracy, Hidden targets, Terrain,
+Flood, Drone, Mission, Validation, About.
 
 ## Quick start (Python)
 
 ```bash
 pip install numpy scipy matplotlib pytest
-python -m pytest                         # 42 tests
+python -m pytest                         # 47 tests
 python examples/module_a_results.py      # Table 3 check, overlap study, India sizing
 python examples/module_bc_results.py     # link budget, beam sensitivity, geolocation errors
-node web/check.js                        # the website's 39 checks, from a terminal
+node web/check.js                        # the website's 56 checks, from a terminal
 python web/make_reference.py             # refresh the Python values the website is checked against
 python tools/make_sites.py               # rebuild web/sites.js from open data (needs rasterio, pyproj)
 ```
@@ -45,9 +54,10 @@ address. Until then, share the folder: it runs from the file system.
 | `bhunetra/geolocation.py` | C (core) | R = c·Δt/2, P = P_sat + R·d̂, WGS84 conversions, error budget and Monte Carlo check |
 | `bhunetra/hidden.py` | E | Hidden targets under canopy: Gaussian footprints over a forest tile, CFAR detector, logistic-regression classifier, smallest detectable target |
 | `bhunetra/terrain.py` | C, D | Real sites, slope-based ground filter, depression filling (priority-flood), height above the nearest river, flood maps |
+| `bhunetra/radar.py` | Radar | Viewing geometry (slant range, look and incidence angles, reach), revisit vs number of satellites, stripmap SAR (resolution, swath, NESZ), foliage loss, CFAR detection, fusion of sensors |
 | `bhunetra/drone.py` | Tier 2 | Drone LiDAR over forest plots with hidden objects; ground removal, grouping, shape features, softmax classifier |
 | `tools/make_sites.py` | C, D | Builds `web/sites.js` from Copernicus GLO-30, the Meta/WRI canopy height map and ESA WorldCover |
-| `web/` | All | The browser simulator: `core.js` is a port of the Python modules, `terrain.js` and `drone.js` the Terrain, Flood and Drone code, `checks.js` the validation suite, `app.js` the interface, `ui_terrain.js` and `ui_drone.js` the new tabs, `usecase.js` the Mission view, `sites.js` the real sites, `land.js` coastlines (Natural Earth, public domain) |
+| `web/` | All | The browser simulator: `core.js` is a port of the Python modules, `terrain.js` and `drone.js` the Terrain, Flood and Drone code, `radar.js` the radar and revisit model, `workbench.js` the block editor and formula library, `checks.js` the validation suite, `app.js` the interface, `ui_terrain.js` and `ui_drone.js` the new tabs, `usecase.js` the Mission view, `sites.js` the real sites, `land.js` coastlines (Natural Earth, public domain) |
 | `matlab/` | All | Calling the Python package from MATLAB |
 
 ## Validation
@@ -65,7 +75,10 @@ address. Until then, share the folder: it runs from the file system.
 | Flood fill of a closed bowl; height above the river on a V-shaped valley | exact; within 2 % |
 | Ground filter on sloping ground with 30 % trees | over 99 % right |
 | Flood area on 3 real sites, browser vs Python | within 0.5 % |
-| Drone: 5 × 2 × 2 m box measured from its points | within 10 % |
+| Drone: 5 × 2 × 2 m box measured from its points | within 15 % |
+| C-band SAR (Sentinel-1-like): resolution, swath, NESZ | about 5 m, about 200 km, −27 dB |
+| Radar detection formula vs random trials; revisit formula vs flown orbits | within 5 %; within 10 % |
+| Workbench: formula library vs simulator, example design vs Constellation tab | identical |
 
 ### Two details needed to reproduce Table 3
 
@@ -195,9 +208,23 @@ cannot see what the DEM does not hold; the LiDAR terrain stays at 0.90.
 ### 8. Drone recognition (Tier 2)
 
 Drone LiDAR at 50 points per m², 60 % tree cover, half the vehicles under
-camouflage nets: 84 % of the objects are found and 93 to 97 % of those are
+camouflage nets: about 85 to 90 % of the objects are found and about 94 % of those are
 named correctly. Vehicles are always found; people under dense crowns are
 the ones missed.
+
+### 9. More satellites, radar, and hidden targets
+
+A single LEO LiDAR sees a given site rarely: with a 300 m swath one satellite
+passes over a point at 22° N about once in years. Pointing helps, and radar
+helps more. Radar works at night and through cloud, and a radar that can look
+30° to either side reaches a 645 km wide strip. Twelve such satellites at
+550 km revisit a site at 26° N about every 2.3 hours (Workbench example
+"Radar + LiDAR"). An L- or P-band radar loses less signal in tree crowns than
+C band (about 12 and 9 dB against 18 dB through a 10 m crown), and comparing
+each pass with the last one (change detection) cancels most of the forest
+clutter. The radar cues the place and time; the space LiDAR and then a drone
+LiDAR confirm and measure what is there. Combining the sensors raises the
+chance of finding the target above that of any one of them.
 
 ## Assumptions and limits (read before quoting numbers)
 
@@ -223,6 +250,12 @@ the ones missed.
   taken out, smoothed to 10 m; floods use height above the nearest river, with
   no flow speed or rainfall.
 * **Drone:** simple shapes and round crowns; a real point cloud has more clutter.
+* **Radar:** stripmap SAR on a spherical Earth, a Swerling 1 target in
+  exponential forest clutter, foliage loss from Weissberger's empirical model,
+  change detection as clutter reduced by 2(1 − coherence). Revisit assumes
+  satellites spread at random in their orbits.
+* **Random numbers:** every run draws new random numbers; results that come
+  from Monte Carlo vary slightly from run to run, and the checks allow for it.
 
 ## Next steps
 

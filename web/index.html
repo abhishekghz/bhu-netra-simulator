@@ -26,20 +26,13 @@ p{margin:0 0 10px;max-width:70ch}
 a{color:inherit}
 .band{padding-block:clamp(22px,3.4vw,48px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
-header.band{background:var(--band);color:var(--bandink)}
-header .top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:center}
-header p{color:#c9d3ee}
-header svg{width:100%;height:auto;display:block}
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
-.kpi{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:12px 14px;text-align:left;color:inherit;font:inherit;cursor:pointer}
-.kpi:hover{background:rgba(255,255,255,.12)}
-.kpi b{display:block;font:700 clamp(26px,3.2vw,38px)/1.05 "Red Hat Display",sans-serif;color:#ff6b9f}
-.kpi span{display:block;font-size:14px;color:#d8def2}
-.kpi small{display:block;font-size:13px;color:#9fb0dc;margin-top:2px}
-nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;gap:4px;overflow-x:auto;padding:0 max(4vw,16px)}
-nav a{flex:none;text-decoration:none;padding:12px 14px;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--muted);border-bottom:3px solid transparent}
-nav a[aria-current=page]{color:var(--ink);border-color:var(--accent)}
+nav{position:sticky;top:0;z-index:5;background:var(--band);color:#fff}
+nav .wrap{display:flex;gap:2px;overflow-x:auto;padding:0 max(2vw,12px);align-items:center}
+nav .brand{flex:none;font:700 18px "Red Hat Display",sans-serif;margin-right:14px;white-space:nowrap}nav .brand small{font:500 13px "Red Hat Text",sans-serif;color:#9fb0dc;margin-left:4px}
+nav a{flex:none;text-decoration:none;padding:10px 12px;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;color:#b9c4e4;border-bottom:3px solid transparent}
+nav a:hover{color:#fff}
+nav a[aria-current=page]{color:#fff;border-color:#ff4f8b}
+.wrap.full{max-width:none}
 section[data-view]{display:none}section[data-view].on{display:block}
 .intro{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:18px}
 .intro p{color:var(--muted);margin:6px 0 0}
@@ -97,100 +90,110 @@ progress{width:100%;height:8px;accent-color:var(--accent)}
 .about ul{padding-left:20px;margin:0 0 10px}.about li{margin-bottom:6px}
 code{overflow-wrap:anywhere;font-size:14px;background:var(--panel);padding:1px 5px;border-radius:4px}
 pre{overflow-x:auto;background:var(--panel);padding:10px 12px;border-radius:8px;font-size:14px}
+/* workbench */
+.wbsec{padding-block:12px}
+.wbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.wbbar select{width:auto;min-width:240px}
+.wb{display:grid;grid-template-columns:200px minmax(0,1fr) 310px;gap:10px;height:calc(100vh - 140px);min-height:560px}
+.wbtools{overflow:auto;background:var(--panel);border-radius:10px;padding:6px 8px 10px}
+.wbg h4{font:700 11px "Red Hat Display",sans-serif;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:10px 4px 4px}
+.wbt{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:4px 8px;margin:2px 0;border-radius:6px;font-weight:500;font-size:14px;text-align:left}
+.wbt i{font-style:normal;width:18px;text-align:center;color:var(--accent)}
+.wbt:hover{border-color:var(--accent)}
+#wb_lib{font-size:14px;min-height:38px;padding:4px 6px}
+.wbboard{position:relative;overflow:auto;border:1px solid var(--line);border-radius:10px;background-color:var(--bg);background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:20px 20px}
+#wb_canvas{position:relative;min-width:100%;min-height:100%}
+#wb_wires{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:0}
+#wb_wires path{fill:none}#wb_wires .wire{stroke:var(--s2);stroke-width:2}#wb_wires .wire.sel{stroke:var(--accent);stroke-width:3}
+#wb_wires .wire.tmp{stroke:var(--accent);stroke-dasharray:5 4}#wb_wires .hit{stroke:transparent;stroke-width:14;pointer-events:stroke;cursor:pointer}
+.wbc{position:absolute;z-index:1;width:236px;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px rgba(11,31,75,.10);font-size:13px;user-select:none;-webkit-user-select:none}
+.wbc.wide{width:270px}.wbc.sel{z-index:2;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}.wbc.bad{border-color:var(--bad)}
+.wbh{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--band);color:#fff;border-radius:9px 9px 0 0;font-weight:600;cursor:grab;touch-action:none}
+.wbh i{font-style:normal;color:#ff6b9f}.wbh span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wbr{position:relative;display:flex;justify-content:space-between;gap:6px;padding:0 12px;line-height:20px}
+.wbr .lb{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wbr .vl{font-variant-numeric:tabular-nums;white-space:nowrap}.wbr .vl u{text-decoration:none;color:var(--muted)}.wbr .vl.w{color:var(--s2)}
+.wbr.o{background:var(--panel)}.wbr.o .vl{font-weight:600}.wbr.o:last-of-type{border-radius:0 0 9px 9px}
+.pt{position:absolute;z-index:3;top:50%;width:13px;height:13px;margin-top:-6.5px;border-radius:50%;background:var(--bg);border:2px solid var(--s2);cursor:crosshair;touch-action:none}
+.pt.in{left:-7px}.pt.out{right:-7px;background:var(--s2)}.pt.on{background:var(--s2)}
+.pt.rg{border-color:var(--canopy)}.pt.out.rg,.pt.on.rg{background:var(--canopy)}.pt:hover{transform:scale(1.35)}
+.wbx{padding:4px 10px}.wbx code{display:block;font-size:12px;white-space:normal}
+canvas.wbmap{display:block;width:100%;border-radius:0}
+.wbr.dv{display:block;padding:6px 12px;line-height:1.25}.wbr.dv b{display:block;font:700 24px/1.1 "Red Hat Display",sans-serif;color:var(--accent)}.wbr.dv span{font-size:12px;color:var(--muted)}.wbr.dz .lb{font-style:italic;padding:4px 0}
+svg.wbplot{width:100%;height:130px;display:block}
+.wbplot text,.wbbig text{font-size:10px;fill:var(--muted)}svg .ax{stroke:var(--line)}svg .ln{fill:none;stroke:var(--accent);stroke-width:2}
+.wbe{margin:4px 10px 8px;padding:4px 8px;border-radius:6px;background:var(--panel);color:var(--bad);font-size:12px}.wbe.n{color:var(--muted)}
+.wbinsp{overflow:auto;background:var(--panel);border-radius:10px;padding:12px}
+.wbinsp h3{font-size:16px;margin-bottom:10px}.wbinsp h4{margin:12px 0 4px;font-size:13px}.wbinsp p{font-size:14px}
+.wbinsp label.f{margin-bottom:6px}
+.wbinsp input[type=number],.wbinsp input[type=text],.wbinsp select,.wbinsp textarea{min-height:36px;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+.wbinsp textarea{font:13px ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.wbinsp button{min-height:36px;padding:4px 12px}
+.wbf,.wbrow{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+table.wbv{font-size:13px}.wbv td,.wbv th{padding:2px 3px;border:0}.wbv td:last-child{width:30px}.wbv button.x{padding:0 8px}
+table.wbo{font-size:13px;margin-top:8px}.wbo th{color:var(--ink);font-weight:500;font-size:13px}.wbo td{text-align:right;font-weight:600;white-space:nowrap}
+.wbeq{padding-left:16px;margin:0;font:12px/1.6 ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+.wbbig{width:100%;display:block;border-radius:6px;margin:6px 0;touch-action:none}svg.wbbig{height:200px}canvas.wbbig{cursor:crosshair}
+output.w{color:var(--s2);font-size:13px;min-height:36px;display:flex;align-items:center}
+.muted{color:var(--muted)}.small{font-size:13px}
+@media(max-width:1000px){.wb{grid-template-columns:minmax(0,1fr);height:auto}.wbtools{max-height:240px}.wbboard{height:72vh}.wbtools .wbg{display:inline-block;vertical-align:top;width:190px;margin-right:8px}}
 footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
-@media(max-width:900px){.tool,.two,.three,.grid3,.about,header .top{grid-template-columns:minmax(0,1fr)}header svg{max-height:200px}}
-@media(max-width:600px){.kpis{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}table{font-size:13px}
-.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+@media(max-width:900px){.tool,.two,.three,.grid3,.about}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header class="band">
- <div class="wrap">
-  <div class="top">
-   <div>
-    <h1>BHU-NETRA simulator</h1>
-    <p style="margin-top:12px">Spaceborne 3D LiDAR for topographic mapping and hidden-target detection. Change the laser, orbit, region, canopy or target and see how many satellites it takes, how accurate each height is, and what the data can reveal under the trees.</p>
-   </div>
-   <svg viewBox="0 0 420 210" role="img" aria-label="A LiDAR satellite fires a laser through a forest canopy to the ground, where a vehicle is hidden under the trees">
-    <defs>
-     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1f4b"/><stop offset="1" stop-color="#1c3a7a"/></linearGradient>
-     <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4f8b" stop-opacity=".9"/><stop offset="1" stop-color="#ff4f8b" stop-opacity=".25"/></linearGradient>
-    </defs>
-    <rect width="420" height="210" rx="10" fill="url(#sky)"/>
-    <path d="M-10 70 Q210 -30 430 70" fill="none" stroke="#7d93c7" stroke-dasharray="3 6" stroke-width="1.4"/>
-    <g transform="translate(196 24)">
-     <rect x="-34" y="-5" width="24" height="12" fill="#3b5aa0" stroke="#b3c1e1"/><rect x="18" y="-5" width="24" height="12" fill="#3b5aa0" stroke="#b3c1e1"/>
-     <rect x="-10" y="-9" width="28" height="20" rx="3" fill="#e6ebf7"/><rect x="-10" y="5" width="28" height="6" rx="2" fill="#b3c1e1"/>
-     <circle cx="4" cy="13" r="4" fill="#ff4f8b"/>
-    </g>
-    <path d="M198 40 L168 176 L232 176 Z" fill="url(#beam)"/>
-    <path d="M0 176 Q60 166 120 174 T240 172 T420 170 V210 H0 Z" fill="#8a5a2b"/>
-    <path d="M0 182 Q100 176 200 184 T420 180 V210 H0 Z" fill="#6b4420"/>
-    <rect x="186" y="160" width="30" height="13" rx="3" fill="#e0115f"/><rect x="190" y="155" width="16" height="7" rx="2" fill="#e0115f"/>
-    <g fill="#2f7d4f">
-     <circle cx="150" cy="128" r="26"/><circle cx="184" cy="120" r="24"/><circle cx="222" cy="126" r="27"/><circle cx="258" cy="132" r="22"/><circle cx="110" cy="138" r="20"/><circle cx="292" cy="140" r="18"/>
-    </g>
-    <g fill="#3f9a63"><circle cx="142" cy="120" r="12"/><circle cx="178" cy="112" r="11"/><circle cx="216" cy="117" r="13"/><circle cx="252" cy="125" r="10"/></g>
-    <g stroke="#5a3a1c" stroke-width="4"><path d="M150 150 V172M222 150 V172M258 152 V172M110 156 V174M292 156 V172"/></g>
-    <g fill="#ffffff" opacity=".95"><circle cx="176" cy="146" r="2"/><circle cx="201" cy="152" r="2"/><circle cx="214" cy="157" r="2"/><circle cx="188" cy="170" r="2"/><circle cx="226" cy="174" r="2"/><circle cx="170" cy="174" r="2"/></g>
-    <text x="246" y="58" fill="#c9d3ee" font-size="12" font-family="Red Hat Text,sans-serif">laser pulse, ≈ 400 km</text>
-    <text x="300" y="118" fill="#c9d3ee" font-size="12" font-family="Red Hat Text,sans-serif">canopy</text>
-    <text x="236" y="200" fill="#ffd2e2" font-size="12" font-family="Red Hat Text,sans-serif">hidden vehicle</text>
-   </svg>
-  </div>
-  <div class="kpis">
-   <button class="kpi" data-go="rq1"><span>RQ1 · Satellites needed</span><b id="k1">–</b><small id="k1s">computing</small></button>
-   <button class="kpi" data-go="rq2"><span>RQ2 · Height error of one point (1σ)</span><b id="k2">–</b><small id="k2s">computing</small></button>
-   <button class="kpi" data-go="rq3"><span>RQ3 · Smallest hidden target found</span><b id="k3">–</b><small id="k3s">running Monte Carlo</small></button>
-  </div>
- </div>
-</header>
-
-<nav><div class="wrap">
- <a href="#rq1">RQ1 Constellation</a><a href="#rq2">RQ2 Accuracy</a><a href="#rq3">RQ3 Hidden targets</a><a href="#terrain">Terrain</a><a href="#flood">Flood</a><a href="#drone">Drone</a><a href="#usecase">Mission view</a><a href="#validation">Validation</a><a href="#about">About and assumptions</a>
+<nav><div class="wrap full">
+ <span class="brand">BHU-NETRA <small>simulator</small></span>
+ <a href="#workbench">Workbench</a><a href="#rq1">Constellation</a><a href="#rq2">Accuracy</a><a href="#rq3">Hidden targets</a><a href="#terrain">Terrain</a><a href="#flood">Flood</a><a href="#drone">Drone</a><a href="#usecase">Mission</a><a href="#validation">Validation</a><a href="#about">About</a>
 </div></nav>
 
 <main>
+<section class="band wbsec" data-view="workbench"><div class="wrap full">
+ <div class="wbbar"><select id="wb_tpl" aria-label="Examples"></select><button id="wb_open">Open</button><button id="wb_save">Save</button><button id="wb_clear">Clear</button>
+  <input type="file" id="wb_file" accept=".json,application/json" hidden><span class="muted small">Click a tool to add · drag ● to ● to wire · click a block to edit · Delete removes</span></div>
+ <div class="wb"><aside id="wb_tools" class="wbtools" aria-label="Toolbox"></aside>
+  <div id="wb_board" class="wbboard"><div id="wb_canvas"><svg id="wb_wires" aria-hidden="true"></svg></div></div>
+  <aside id="wb_insp" class="wbinsp" aria-label="Inspector"></aside></div>
+</div></section>
 <section class="band" data-view="rq1"><div class="wrap">
- <div class="intro"><div><h2>How many satellites, for what map?</h2><p>Hancock et al. (2021) sizing, extended to a region, to overlapping swaths and to a laser fired only over the region.</p></div>
+ <div class="intro"><div><h2>Constellation</h2></div>
   <div class="btns"><button id="a_copy">Copy inputs and results</button><button id="a_reset">Reset</button></div></div>
  <div class="tool"><form class="inputs" id="a_form"></form>
   <div class="out">
    <div class="big" id="a_big"></div>
    <div class="msg warn" id="a_warn" hidden></div>
-   <div class="card"><h3 id="a_ctitle">Satellites needed vs map resolution</h3><svg class="chart" id="a_chart"></svg><p class="note">Log scale. Each line is a refresh period; the magenta dot is your design.</p></div>
+   <div class="card"><h3 id="a_ctitle">Satellites needed vs map resolution</h3><svg class="chart" id="a_chart"></svg><p class="note">Lines: refresh period. Dot: your design.</p></div>
    <div class="two">
     <div class="card"><h3>Design details</h3><div class="scroll"><table id="a_tab"></table></div></div>
-    <div class="card"><h3>Fly it: check by orbit simulation</h3>
-     <p class="note" style="margin-top:0">Flies this many satellites for the refresh period and measures the chance that each point on the hardest latitude gets at least one cloud-free look.</p>
-     <div class="btns" style="align-items:flex-end"><label class="f" style="min-width:200px">Orbit layout<select id="a_layout"><option value="random">Random (as sized)</option><option value="planned">Planned: evenly spaced planes</option></select></label><button class="go" id="a_fly">Fly the constellation</button></div>
+    <div class="card"><h3>Fly the orbits</h3>
+          <div class="btns" style="align-items:flex-end"><label class="f" style="min-width:200px">Orbit layout<select id="a_layout"><option value="random">Random (as sized)</option><option value="planned">Planned: evenly spaced planes</option></select></label><button class="go" id="a_fly">Fly the constellation</button></div>
      <div id="a_flyout"></div></div>
    </div>
   </div></div>
 </div></section>
 
 <section class="band" data-view="rq2"><div class="wrap">
- <div class="intro"><div><h2>How accurate is each 3D point?</h2><p>Photon link budget (signal, sunlight, detection, range precision) and the geolocation error budget, under clear sky, haze, canopy and slope.</p></div>
+ <div class="intro"><div><h2>Point accuracy</h2></div>
   <div class="btns"><button id="b_copy">Copy inputs and results</button><button id="b_reset">Reset</button></div></div>
  <div class="tool"><form class="inputs" id="b_form"></form>
   <div class="out">
    <div class="big" id="b_big"></div>
    <div class="two">
-    <div class="card"><h3>Finding the ground under canopy</h3><svg class="chart" id="b_chart1"></svg><p class="note">Chance of detecting the ground return vs canopy cover. Beam sensitivity is where each line crosses 90 %.</p></div>
-    <div class="card"><h3>Height error grows with slope</h3><svg class="chart" id="b_chart2"></svg><p class="note">1σ height error of one point. Each line is a pointing knowledge; magenta is yours.</p></div>
+    <div class="card"><h3>Finding the ground under canopy</h3><svg class="chart" id="b_chart1"></svg></div>
+    <div class="card"><h3>Height error grows with slope</h3><svg class="chart" id="b_chart2"></svg></div>
    </div>
    <div class="two">
     <div class="card"><h3>Link budget</h3><div class="scroll"><table id="b_tab"></table></div></div>
-    <div class="card"><h3>Monte Carlo check of the error budget</h3><p class="note" style="margin-top:0">20,000 simulated shots with random timing, pointing and orbit errors, intersected with a tilted ground plane.</p>
-     <div class="btns"><button class="go" id="b_mc">Run Monte Carlo</button></div><div id="b_mcout"></div></div>
+    <div class="card"><h3>Monte Carlo check</h3>     <div class="btns"><button class="go" id="b_mc">Run Monte Carlo</button></div><div id="b_mcout"></div></div>
    </div>
   </div></div>
 </div></section>
 
 <section class="band" data-view="rq3"><div class="wrap">
- <div class="intro"><div><h2>What can the 3D data reveal under the trees?</h2><p>Monte Carlo of laser shots over a forest tile, with and without a hidden object. A CFAR detector and a trained classifier look for returns between the ground and the canopy.</p></div>
+ <div class="intro"><div><h2>Hidden targets</h2></div>
   <div class="btns"><button class="go" id="e_run">Run</button><button id="e_rq2">Use sensor from RQ2</button><button id="e_copy">Copy inputs and results</button><button id="e_reset">Reset</button></div></div>
  <div class="tool"><form class="inputs" id="e_form"></form>
   <div class="out">
@@ -199,20 +202,19 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
    <div class="big" id="e_big"></div>
    <div class="two">
     <div class="card"><h3>One simulated tile, seen from above</h3><canvas id="e_top" height="360"></canvas><p class="note" id="e_topnote"></p></div>
-    <div class="card"><h3>Side view through the target</h3><canvas id="e_side" height="360"></canvas><p class="note">Photons from the shots in a strip through the target, placed at each shot's centre (spread a little for display). Only the shaded band is used for detection.</p></div>
+    <div class="card"><h3>Side view through the target</h3><canvas id="e_side" height="360"></canvas></div>
    </div>
    <div class="two">
     <div class="card"><h3>Detection vs target size</h3><svg class="chart" id="e_chart"></svg><p class="note" id="e_chartnote"></p></div>
-    <div class="card"><h3>Detector and AI classifier on this target</h3><div class="scroll"><table id="e_tab" class="stack"></table></div><p class="note">Half the test tiles hold the target. A detection counts only in the right place. The DSJ 2026 row is a different sensor (through-wall radar) and is shown as the team's baseline, not a like-for-like comparison.</p></div>
+    <div class="card"><h3>Detector and classifier</h3><div class="scroll"><table id="e_tab" class="stack"></table></div></div>
    </div>
-   <div class="card"><h3>Smallest detectable target vs footprint and shot spacing</h3>
-    <p class="note" style="margin-top:0">Square targets of the current height, current scene and detector settings. The answer to RQ3 for each sensor design. Takes 10 to 30 seconds.</p>
-    <div class="btns"><button class="go" id="e_heat">Compute the map</button></div><progress id="e_hprog" max="1" value="0" hidden></progress><div class="scroll" id="e_heatout"></div></div>
+   <div class="card"><h3>Smallest target vs footprint and spacing</h3>
+        <div class="btns"><button class="go" id="e_heat">Compute the map</button></div><progress id="e_hprog" max="1" value="0" hidden></progress><div class="scroll" id="e_heatout"></div></div>
   </div></div>
 </div></section>
 
 <section class="band" data-view="terrain"><div class="wrap">
- <div class="intro"><div><h2>Terrain map of a real site</h2><p>Laser shots over real ground and trees, then ground points, then a terrain model (DEM). Compared with the truth and with today's free DEM.</p></div>
+ <div class="intro"><div><h2>Terrain of a real site</h2></div>
   <div class="btns"><button class="go" id="t_run">Run</button></div></div>
  <div class="tool"><div class="inputs">
    <label class="f wide">Site<select id="t_site"></select></label>
@@ -235,13 +237,13 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
     <div><canvas id="t_c5"></canvas><p class="note small" id="t_n5"></p></div>
    </div>
    <div class="card"><h3>Height profile across the site</h3><svg class="chart" id="t_prof"></svg></div>
-   <div class="card"><h3>Measured at this site (real open data)</h3><div class="big" id="t_real"></div>
-    <p class="note small">Copernicus GLO-30 compared with the Meta/WRI 1 m tree height map and ESA WorldCover. The free DEM sits on the tree tops, not the ground.</p></div>
+   <div class="card"><h3>Real open data at this site</h3><div class="big" id="t_real"></div>
+    </div>
   </div></div>
 </div></section>
 
 <section class="band" data-view="flood"><div class="wrap">
- <div class="intro"><div><h2>Flood map from each terrain model</h2><p>The river rises; water spreads to ground that is connected to it and lower than the water. Same site as the Terrain tab.</p></div>
+ <div class="intro"><div><h2>Flood</h2></div>
   <div class="btns"><button id="f_play">Play</button></div></div>
  <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
   <label class="f">River rises by <span id="f_stagev"></span><input type="range" id="f_stage" min="0.5" max="5" step="0.1"></label>
@@ -261,7 +263,7 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 </div></section>
 
 <section class="band" data-view="drone"><div class="wrap">
- <div class="intro"><div><h2>Drone LiDAR: what is under the trees?</h2><p>A drone scans forest plots with hidden objects. Points between the ground and the crowns are grouped, measured, and a trained classifier names each one.</p></div>
+ <div class="intro"><div><h2>Drone LiDAR</h2></div>
   <div class="btns"><button class="go" id="q_run">Run</button></div></div>
  <div class="tool"><div class="inputs">
    <div class="grid2">
@@ -270,7 +272,7 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
     <label class="f">Canopy closure <i>(%)</i><input type="number" id="q_closure" min="0" max="99" step="any" inputmode="decimal"></label>
     <label class="f">Vehicles under nets <i>(%)</i><input type="number" id="q_nets" min="0" max="100" step="any" inputmode="decimal"></label>
    </div>
-   <p class="note small" style="margin-top:8px">Trained on 20 plots, tested on 10 new ones (40 m × 40 m, 8 objects each).</p>
+   
   </div>
   <div class="out">
    <div class="big" id="q_big"></div>
@@ -279,31 +281,31 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
     <div><canvas id="q_top"></canvas><p class="note small">Seen from above. Dashed: where the objects really are. <span class="key" style="background:#e0457b"></span>vehicle <span class="key" style="background:#e8a33d"></span>tent <span class="key" style="background:#3b8fd9"></span>person <span class="key" style="background:#4fae78"></span>bush</p></div>
    </div>
    <div class="btns" style="margin-top:8px"><button id="q_next">Next plot</button><span class="note small" id="q_scene" style="align-self:center"></span></div>
-   <div class="card"><h3>What the classifier said, on the test plots</h3><div class="scroll"><table id="q_tab"></table></div>
-    <p class="note small">Rows: the true object. Columns: what the classifier called it. Features: length, width, height, shape of the top, point density.</p></div>
+   <div class="card"><h3>Confusion table (test plots)</h3><div class="scroll"><table id="q_tab"></table></div>
+    </div>
   </div></div>
 </div></section>
 
 <section class="band" data-view="usecase"><div class="wrap">
- <div class="intro"><div><h2>Mission view: from a region to a found target</h2><p>One design followed end to end. Choose what to map, see how many satellites it takes and where they fly, then watch one site: how often the satellites pass, whether the space LiDAR flags a hidden object there, and how a drone LiDAR confirms it.</p></div>
+ <div class="intro"><div><h2>Mission</h2></div>
   <div class="btns"><button class="go" id="u_copy">Copy mission summary</button></div></div>
  <ol class="steps"><li>Region</li><li>Constellation</li><li>Site passes</li><li>Space LiDAR flags</li><li>Drone confirms</li><li>Identify</li></ol>
  <div class="out">
-  <div class="card"><h3><span class="num">1</span>What to map, and how many satellites it takes</h3>
+  <div class="card"><h3><span class="num">1</span>Region and satellites</h3>
    <div class="grid3">
     <label class="f">Region<select id="m_region"></select></label>
     <label class="f">Map resolution <i>(m)</i><input type="number" id="m_res" min="1" step="any" inputmode="decimal"></label>
     <label class="f">New map every <i>(yr)</i><input type="number" id="m_years" min="0.1" step="any" inputmode="decimal"></label>
    </div>
    <div class="big" id="m_big"></div>
-   <p class="note">Hancock et al. (2021) sizing with random overlap between swaths, as on the RQ1 tab (laser, orbit, cloud and other inputs are set there).</p></div>
-  <div class="card"><h3><span class="num">2</span>Where the satellites are</h3>
+   </div>
+  <div class="card"><h3><span class="num">2</span>Orbits</h3>
    <div class="btns" style="align-items:flex-end">
     <label class="f" style="min-width:190px">View<select id="u_view"><option value="globe">3D globe</option><option value="map">Flat map with ground tracks</option></select></label>
     <label class="f" style="min-width:190px" id="u_windowlab">Tracks shown<select id="u_window"><option value="1.5">One orbit (1.5 h)</option><option value="6">6 hours</option><option value="24">One day</option></select></label>
     <button id="u_play">Play</button></div>
    <canvas id="u_world" tabindex="0" aria-label="The satellites and their orbits around the Earth. Drag or use the arrow keys to turn the globe." style="touch-action:pan-y;cursor:grab"></canvas><p class="note" id="u_worldnote"></p></div>
-  <div class="card"><h3><span class="num">3</span>A site to watch: how often the satellites pass over it</h3>
+  <div class="card"><h3><span class="num">3</span>Passes over a site</h3>
    <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
     <label class="f">Site<select id="s_site"></select></label>
     <label class="f">Latitude <i>(°N)</i><input type="number" id="s_lat" min="-89" max="89" step="any" inputmode="decimal"></label>
@@ -312,7 +314,7 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
    </div>
    <div class="big" id="s_big"></div>
    <canvas id="s_time" style="margin-top:12px"></canvas><p class="note" id="s_note"></p></div>
-  <div class="card"><h3><span class="num">4</span>The space LiDAR looks at the site: is something hidden there?</h3>
+  <div class="card"><h3><span class="num">4</span>Space LiDAR flags</h3>
    <div class="grid3" style="grid-template-columns:minmax(0,1fr)"><label class="f" style="max-width:420px">Hidden object<select id="d_obj"></select></label></div>
    <div class="big" id="d_big"></div>
    <div class="two" style="margin-top:12px">
@@ -320,90 +322,79 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
     <div><canvas id="d_side"></canvas></div>
    </div>
    <p class="note" id="d_note"></p></div>
-  <div class="card"><h3><span class="num">5</span>A drone LiDAR flies over the flagged spot to confirm</h3>
+  <div class="card"><h3><span class="num">5</span>Drone confirms</h3>
    <div class="big" id="v_big"></div>
    <div class="two" style="margin-top:12px">
     <div><canvas id="v_top"></canvas></div>
     <div><canvas id="v_side"></canvas></div>
    </div>
    <p class="note" id="v_note"></p></div>
-  <div class="card"><h3><span class="num">6</span>Identify what it is</h3>
+  <div class="card"><h3><span class="num">6</span>Identify</h3>
    <div class="big"><div class="hit"><b>0.943</b><span>F1 of the team's CNN on through-wall radar data (DSJ 2026)</span></div><div><b>0.891</b><span>accuracy of the same CNN</span></div></div>
-   <p class="note">The last tier classifies the confirmed object (vehicle, shelter, person) from close-range sensing. This is the team's published result on a different sensor. The Drone tab simulates this step on drone LiDAR points. Space LiDAR narrows a whole region down to a few flagged spots; the drone and the classifier work only on those.</p></div>
+   </div>
 
-  <h2 style="margin-top:18px">More from the same design</h2>
-  <div class="card"><h3>Mission summary</h3><div class="scroll"><table id="u_sum" class="sum"></table></div><p class="note">Change any input here or on the other tabs: everything follows.</p></div>
+  <h2 style="margin-top:18px">Map fill</h2>
+  <div class="card"><h3>Mission summary</h3><div class="scroll"><table id="u_sum" class="sum"></table></div></div>
   <div class="two">
-   <div class="card"><h3>How the map fills in, through the clouds</h3><canvas id="u_fill"></canvas>
+   <div class="card"><h3>Map through the clouds</h3><canvas id="u_fill"></canvas>
     <label class="f" style="margin-top:10px">Time through the refresh period (%)<input type="range" id="u_time" min="0" max="100" step="1"></label><p class="note" id="u_fillnote"></p></div>
-   <div class="card"><h3>Area mapped over time</h3><svg class="chart" id="u_fillchart"></svg><p class="note">Each satellite pass maps a stripe one swath wide wherever there is no cloud. Clouds are random patterns covering the chosen cloud fraction on every pass.</p></div>
+   <div class="card"><h3>Area mapped over time</h3><svg class="chart" id="u_fillchart"></svg></div>
   </div>
  </div>
 </div></section>
 
 <section class="band" data-view="validation"><div class="wrap">
- <div class="intro"><div><h2 id="v_title">Validation</h2><p>Every check runs live in your browser on the same code as the other tabs. Published values come from the papers; Python parity compares this page with the open-source Python package.</p></div>
+ <div class="intro"><div><h2 id="v_title">Validation</h2></div>
   <div class="btns"><button class="go" id="v_run">Run all checks again</button><button id="v_copy">Copy report</button></div></div>
  <progress id="v_prog" max="1" value="0" hidden></progress>
  <div class="scroll"><table id="v_tab" class="stack"></table></div>
- <p class="note" style="margin-top:14px">The same checks run from a terminal with <code>node web/check.js</code>, and the Python package has its own test suite (<code>python -m pytest</code>).</p>
+ 
 </div></section>
 
 <section class="band" data-view="about"><div class="wrap">
- <h2 style="margin-bottom:16px">About this simulator</h2>
+ <h2 style="margin-bottom:16px">About</h2>
  <div class="about">
   <div>
-   <h3>The research question</h3>
-   <p>Can a constellation of spaceborne 3D LiDAR satellites map terrain accurately and often enough to be useful, and can that 3D data, with AI, reveal hidden or camouflaged targets?</p>
+   <h3>Modules</h3>
+   <table class="sum"><tbody>
+    <tr><th>Workbench</th><td>Blocks, wires and formulas from the papers</td></tr>
+    <tr><th>Constellation</th><td>Satellites for a map (Module A)</td></tr>
+    <tr><th>Accuracy</th><td>Link and error budget (Modules B, C)</td></tr>
+    <tr><th>Hidden targets</th><td>Detector and classifier (Module E)</td></tr>
+    <tr><th>Terrain, Flood</th><td>Real sites, DEM and flood maps (Modules C, D)</td></tr>
+    <tr><th>Drone</th><td>Second tier: drone LiDAR recognition</td></tr>
+   </tbody></table>
+   <h3 style="margin-top:18px">Assumptions</h3>
    <ul>
-    <li><b>RQ1 Constellation</b> (objective O2): satellites, altitude and laser power for a resolution and refresh period. Module A.</li>
-    <li><b>RQ2 Accuracy</b> (O1): position and height of each point under clear sky, haze, canopy and slope. Modules B and C.</li>
-    <li><b>RQ3 Hidden targets</b> (O4): the smallest hidden object the data reveals, and how well a detector and a trained classifier find it. Module E.</li>
-    <li><b>Terrain</b> (O1, O3): a terrain model of a real site from simulated laser shots. Module C.</li>
-    <li><b>Flood</b> (O3): flood maps from each terrain model, by physics or by a model trained on past floods. Module D.</li>
-    <li><b>Drone</b> (O4): the second tier. A drone LiDAR scans the flagged spot and a trained classifier names what is hidden.</li>
-   </ul>
-   <h3>Assumptions to state when quoting numbers</h3>
-   <ul>
-    <li>Cloud is one fraction everywhere (default 55 %, the global land mean). India's monsoon is cloudier; use the cloud input for a season.</li>
-    <li>Regions are latitude and longitude boxes, not boundaries.</li>
-    <li>Firing only over the region at up to the peak-power ratio is a design assumption (energy storage, laser lifetime), not a proven capability.</li>
-    <li>Orbits are circular with J2 drift only; "one pass per orbit" stands for night-only operation. No drag.</li>
-    <li>The link budget is an idealised photon-counting model with Poisson statistics and no link margin, so it is an upper bound (99.9 % beam sensitivity by night against GEDI's published 98 %).</li>
-    <li>Hidden targets: Gaussian footprint, boxes on flat or sloping ground, canopy and understory as height layers with shot-to-shot variation, a pre-event DEM as reference. The classifier is logistic regression on four features, standing in for a CNN that needs real data.</li>
-    <li>Terrain and Flood: the true ground is Copernicus GLO-30 with trees and buildings taken out (using the Meta/WRI canopy map and ESA WorldCover), smoothed to 10 m. Floods use height above the nearest river channel, with no flow speed or rainfall.</li>
-    <li>Drone: simple shapes (box, tent, cylinder, half-ellipsoid bush, draped net), round tree crowns that stop a set share of pulses, last returns only below the crowns. The classifier is softmax regression on six shape features.</li>
+    <li>Circular orbits, J2 drift only.</li>
+    <li>One cloud fraction everywhere (default 55 %).</li>
+    <li>Regions are latitude–longitude boxes.</li>
+    <li>Idealised photon counting, no link margin.</li>
+    <li>Radar: stripmap SAR, Swerling 1 target in forest clutter.</li>
    </ul>
   </div>
   <div>
-   <h3>Running it yourself</h3>
-   <p>This page needs no server. Copy the <code>simulator/web</code> folder and open <code>index.html</code> in any browser, including on a computer with no internet (fonts then fall back to the system font).</p>
-   <pre>cd simulator
-python -m pytest            # Python tests
-node web/check.js           # the checks on this page
-python web/make_reference.py  # refresh Python reference values</pre>
-   <h3>Using it from MATLAB</h3>
-   <p>MATLAB can call the Python package directly (<code>pyenv</code> and <code>py.bhunetra...</code>). See <code>simulator/matlab/</code> in the repository for a worked example.</p>
    <h3>Sources</h3>
    <ul>
-    <li>S. Hancock et al., Requirements for a global lidar system, Royal Society Open Science 8:211166 (2021).</li>
-    <li>J. J. Degnan, A conceptual design for a spaceborne 3D imaging lidar (2002).</li>
-    <li>C. Sonarch, Terrain categorization capabilities of LiDAR over densely vegetated area, NPS thesis (2019).</li>
-    <li>S. S. Yadav, A. Gautam, P. Sharma, D. Singh, Detecting hidden targets using AI, Defence Science Journal 76(2) (2026).</li>
-    <li>G. Vosselman, Slope based filtering of laser altimetry data, IAPRS 33 (2000).</li>
-    <li>R. Barnes, C. Lehman, D. Mulla, Priority-flood, Computers &amp; Geosciences 62 (2014).</li>
-    <li>A. D. Nobre et al., Height Above the Nearest Drainage, Journal of Hydrology 404 (2011).</li>
-    <li>Data: Copernicus GLO-30 DEM (ESA), Meta/WRI Global Canopy Height (CC BY 4.0), ESA WorldCover 2021 (CC BY 4.0).</li>
-    <li>Instrument presets are approximate public values for GEDI and ICESat-2, for comparison only.</li>
+    <li>Hancock et al., Royal Society Open Science 8:211166 (2021)</li>
+    <li>Degnan, spaceborne 3D imaging lidar (2002)</li>
+    <li>Sonarch, NPS thesis (2019)</li>
+    <li>Yadav, Gautam, Sharma, Singh, Defence Science Journal 76(2) (2026)</li>
+    <li>Vosselman (2000); Barnes et al. (2014); Nobre et al. (2011)</li>
+    <li>Weissberger (1982); Swerling (1960)</li>
+    <li>Data: Copernicus GLO-30, Meta/WRI canopy height, ESA WorldCover</li>
    </ul>
-   <p>Project BHU-NETRA, AcSIR Societal Programme 2026, CSIR–CSIO Chandigarh.</p>
+   <h3>Offline</h3>
+   <pre>python -m pytest
+node web/check.js</pre>
   </div>
  </div>
 </div></section>
 </main>
-<footer class="band"><div class="wrap">BHU-NETRA simulator, Phase 0. Open source: the Python package and this page live in the project repository under <code>simulator/</code>.</div></footer>
+<footer class="band"><div class="wrap">BHU-NETRA · AcSIR Societal Programme 2026 · CSIR–CSIO</div></footer>
 
 <script src="core.js"></script>
+<script src="radar.js"></script>
 <script src="reference.js"></script>
 <script src="checks.js"></script>
 <script src="land.js"></script>
@@ -413,6 +404,7 @@ python web/make_reference.py  # refresh Python reference values</pre>
 <script src="drone.js"></script>
 <script src="ui_drone.js"></script>
 <script src="usecase.js"></script>
+<script src="workbench.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

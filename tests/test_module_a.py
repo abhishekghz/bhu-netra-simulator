@@ -68,18 +68,18 @@ def test_single_satellite_coverage_is_unbiased():
 
 def test_overlap_follows_random_model():
     """Real orbits overlap roughly at random: P_clear ~ 1 - exp(-lambda (1 - c))."""
-    rng = np.random.default_rng(1)
-    sats = O.random_constellation(12, 405e3, 45, rng)
-    m = O.latitude_multiplicity(sats, 0, 300, 3 * YEAR, which="ascending")
-    lam = m.mean()
-    p_sim = O.cloud_free_probability(m, 0.55).mean()
+    lam, p_sim = 0.0, 0.0
+    for _ in range(6):
+        m = O.latitude_multiplicity(O.random_constellation(12, 405e3, 45), 0, 300, 3 * YEAR, which="ascending")
+        lam += m.mean() / 6
+        p_sim += O.cloud_free_probability(m, 0.55).mean() / 6
     assert p_sim == pytest.approx(1 - math.exp(-lam * 0.45), abs=0.04)
     assert p_sim < 1 - 0.55 ** lam          # the no-overlap formula is optimistic
 
 
 def test_hancock_design_misses_target_on_real_orbits():
     """The 12-satellite design (5 yr, 30 m) gives < 80 % cloud-free at the equator."""
-    rng = np.random.default_rng(7)
+    rng = np.random.default_rng()
     vals = []
     for _ in range(6):
         sats = O.random_constellation(9, 405e3, 90, rng) + O.random_constellation(3, 405e3, 45, rng)
@@ -97,7 +97,7 @@ def test_india_regional_sizing_regression():
 
 def test_india_regional_sizing_meets_target_in_simulation():
     r = RG.size_region(H.HANCOCK_REFERENCE, 30, 1, overlap="random", inclinations=[38])
-    rng = np.random.default_rng(3)
+    rng = np.random.default_rng()
     vals = []
     for _ in range(6):
         sats = O.random_constellation(r.satellites, 405e3, 38, rng)

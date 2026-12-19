@@ -97,7 +97,7 @@ def error_budget(range_m: float, sigma_range_m: float, sigma_pointing_rad: float
 def monte_carlo_errors(lat_deg: float, lon_deg: float, altitude_m: float, *,
                        sigma_time_s: float, sigma_pointing_rad: float,
                        sigma_position_m: float, slope_deg: float = 0.0,
-                       n: int = 20_000, seed: int = 1):
+                       n: int = 20_000, rng=None):
     """Simulate noisy measurements of one ground point; return (east, north, up) errors.
 
     The ground is a plane through the true point, tilted by ``slope_deg``
@@ -106,7 +106,7 @@ def monte_carlo_errors(lat_deg: float, lon_deg: float, altitude_m: float, *,
     the true ground, as the real instrument would: the measured point is
     P_sat' + R' d', with R' from the noisy round-trip time.
     """
-    rng = np.random.default_rng(seed)
+    rng = rng or np.random.default_rng()
     e, nn, u = local_enu_basis(lat_deg, lon_deg)
     ground = geodetic_to_ecef(lat_deg, lon_deg, 0.0)
     sat = ground + altitude_m * u

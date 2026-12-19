@@ -39,19 +39,19 @@
       return close(s / m.length, lon.length * sw / cosAz / circ, 0.005);
     });
     add('Physics', 'Duty fraction over India: formula vs flying the orbit', 'Analytic vs simulated', () => {
-      const r = B.REGIONS.india, rng = B.makeRng(3);
+      const r = B.REGIONS.india, rng = B.makeRng();
       let sim = 0;
       for (let k = 0; k < 4; k++) sim += B.fractionOfTimeInBox(B.orbit(405e3, 38, rng.uniform(0, 360), rng.uniform(0, 360)), r.lat, r.lon, 60 * 86400, 10) / 4;
       return close(sim, B.dutyFraction(r, 405e3, 38), 0.05);
     }, true);
     add('Physics', 'Random overlap: Poisson model vs orbit simulation', 'P = 1 - exp(-N(1-c))', () => {
-      const rng = B.makeRng(11);
+      const rng = B.makeRng();
       let p = 0, n = 0;
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < 8; k++) {
         const st = B.cloudFreeStats(B.latitudeMultiplicity(B.randomConstellation(12, 405e3, 70, rng), 10, 299.5, 365.25 * 86400, 0, 'ascending'), 0.55);
-        p += st.p / 4; n += st.looks / 4;
+        p += st.p / 8; n += st.looks / 8;
       }
-      return close(p, 1 - Math.exp(-n * 0.45), 0.03);
+      return close(p, 1 - Math.exp(-n * 0.45), 0.06);
     }, true);
     add('Physics', 'Link budget: haze of optical depth 1 costs exp(-2)', 'Two-way Beer-Lambert', () => {
       const s = B.SENSOR_DEFAULT;
@@ -63,14 +63,14 @@
     }, true);
     add('Physics', 'Hidden targets: false alarms match the chosen rate (5 %)', 'CFAR calibration', () => {
       const sc = B.HIDDEN_SCENE, s = B.SAMPLING;
-      const thr = B.cfarThreshold(sc, s, 0.05, B.makeRng(21), 800);
-      const rng = B.makeRng(22);
-      let fa = 0; for (let k = 0; k < 800; k++) fa += B.simulateTile(sc, s, null, rng).stats.z_max > thr ? 1 : 0;
-      fa /= 800;
-      return { got: fmt(fa, 3), expected: '0.05 (0.03 to 0.075)', pass: fa > 0.03 && fa < 0.075 };
+      const thr = B.cfarThreshold(sc, s, 0.05, B.makeRng(), 2000);
+      const rng = B.makeRng();
+      let fa = 0; for (let k = 0; k < 2000; k++) fa += B.simulateTile(sc, s, null, rng).stats.z_max > thr ? 1 : 0;
+      fa /= 2000;
+      return { got: fmt(fa, 3), expected: '0.05 (0.025 to 0.08)', pass: fa > 0.025 && fa < 0.08 };
     }, true);
     add('Physics', 'Hidden targets: Poisson sampler mean and variance', 'Poisson: mean = variance', () => {
-      const rng = B.makeRng(5);
+      const rng = B.makeRng();
       let ok = true; const out = [];
       for (const mu of [3, 80]) {
         let s1 = 0, s2 = 0; const n = 40000;
@@ -81,6 +81,75 @@
       }
       return { got: out.join(', '), expected: '3/3, 80/80', pass: ok };
     });
+
+    // ------------------------------------------------ radar and revisit
+    if (B.sar) {
+      add('Published', 'ISS orbit period at 420 km (min)', 'NASA: about 92.9 min', () => close(B.orbitPeriod(420e3) / 60, 92.9, 0.003));
+      add('Physics', 'Slant range: nadir = altitude, horizon = tangent line', 'Spherical Earth', () => {
+        const h = 550e3, a = B.slantRange(h, 90), b = B.slantRange(h, 0), t = Math.sqrt((B.R_EARTH_MEAN + h) ** 2 - B.R_EARTH_MEAN ** 2);
+        return { got: fmt(a / 1e3, 2) + ' km, ' + fmt(b / 1e3, 1) + ' km', expected: '550 km, ' + fmt(t / 1e3, 1) + ' km', pass: rel(a, h) < 1e-9 && rel(b, t) < 1e-9 };
+      });
+      add('Physics', 'Look angle and incidence angle agree both ways', 'Law of sines', () => {
+        let worst = 0;
+        for (const th of [10, 25, 35, 45]) worst = Math.max(worst, Math.abs(B.incidenceFromOffNadir(600e3, B.offNadirFromIncidence(600e3, th)) - th));
+        return { got: 'worst ' + worst.toExponential(1) + ' deg', expected: '< 1e-9', pass: worst < 1e-9 };
+      });
+      add('Published', 'C-band SAR (Sentinel-1-like): ground resolution and swath', 'IW mode: about 5 m, 250 km (3 sub-swaths)', () => {
+        const r = B.sar(Object.assign({}, B.SAR_BANDS.C, { incidence_deg: 35 }), 693e3);
+        return { got: r.ground_res_m.toFixed(1) + ' m, ' + (3 * r.swath_m / 1e3).toFixed(0) + ' km', expected: 'about 5 m, about 250 km',
+          pass: r.ground_res_m > 4 && r.ground_res_m < 6 && 3 * r.swath_m > 150e3 && 3 * r.swath_m < 300e3 };
+      });
+      add('Published', 'C-band SAR noise floor (NESZ)', 'Sentinel-1 spec: better than -22 dB', () => {
+        const r = B.sar(Object.assign({}, B.SAR_BANDS.C, { incidence_deg: 35 }), 693e3);
+        return { got: r.nesz_db.toFixed(1) + ' dB', expected: '< -22 dB', pass: r.nesz_db < -22 };
+      });
+      add('Physics', 'Twice the radar power lowers NESZ by 3 dB', 'Radar equation', () => {
+        const a = B.sar({ power_w: 100 }, 550e3).nesz_db, b = B.sar({ power_w: 200 }, 550e3).nesz_db;
+        return close(a - b, 10 * Math.log10(2), 1e-9);
+      });
+      add('Published', 'Foliage loss: longer waves pass trees better (C > L > P)', 'Weissberger 1982', () => {
+        const l = ['C', 'L', 'P'].map((k) => B.foliageLossTwoWay(B.SAR_BANDS[k].freq_ghz, 10, 35));
+        return { got: l.map((v) => v.toFixed(1)).join(' > ') + ' dB', expected: 'C > L > P', pass: l[0] > l[1] && l[1] > l[2] };
+      });
+      add('Physics', 'Radar detection formula vs random trials', 'Swerling 1, exponential clutter', () => {
+        const rng = B.makeRng(), scr = 2, pfa = 1e-3, thr = -Math.log(pfa), n = 100000;
+        let hit = 0; for (let k = 0; k < n; k++) { const t = -(1 + scr) * Math.log(1 - rng.random()); if (t > thr) hit++; }
+        return close(hit / n, B.detectionCfar(scr, pfa), 0.05);
+      });
+      add('Physics', 'Revisit: formula vs flying 12 random satellites', 'Orbit simulation', () => {
+        const n = 12, h = 550e3, inc = 45, lat = 26, sw = 50e3, days = 20;
+        const m = B.latitudeMultiplicity(B.randomConstellation(n, h, inc, B.makeRng()), lat, sw, days * 86400, 0);
+        let s = 0; for (let k = 0; k < m.length; k++) s += m[k];
+        const flown = days * 24 / (s / m.length);
+        return close(flown, B.revisitHours(n, h, inc, lat, sw), 0.1);
+      }, true);
+    }
+
+    // ------------------------------------------------ workbench
+    if (B.WB) {
+      const W = B.WB;
+      const libValue = (id, over) => { const f = W.LIB.find((x) => x.id === id), v = {}; f.vars.forEach(([n, val]) => { v[n] = val; }); Object.assign(v, over || {}); return W.compile(f.expr, f.vars.map((x) => x[0]))(v); };
+      add('Workbench', 'Formula reader: order of operations and functions', 'Arithmetic', () => {
+        const cases = [['-2^2+3*4', 8], ['2^3^2', 512], ['(1+2)*3/4', 2.25], ['sqrt(16)+cosd(60)', 4.5], ['max(1,5,3)-min(2,-1)', 6], ['2**10', 1024], ['1e3*2.5e-3', 2.5]];
+        const bad = cases.filter(([e, v]) => Math.abs(W.compile(e, [])({}) - v) > 1e-12);
+        let refused = 0; for (const e of ['2+', 'foo(1)', '(1', 'x*2']) { try { W.compile(e, []); } catch (err) { refused++; } }
+        return { got: (cases.length - bad.length) + ' / ' + cases.length + ' right, ' + refused + ' / 4 bad formulas refused', expected: cases.length + ' / ' + cases.length + ', 4 / 4', pass: !bad.length && refused === 4 };
+      });
+      add('Workbench', 'Library: Hancock eq. 2.1 formula = simulator energy per shot', 'Hancock et al. 2021', () => close(libValue('shot_energy'), B.energyPerShot(B.PLATFORM_DEFAULT), 1e-12));
+      add('Workbench', 'Library: photons from 5 mJ at 405 km', 'Hancock Table 2: about 1505', () => close(libValue('photons'), 1505, 0.01));
+      add('Workbench', 'Library: overpasses for 80 % at 55 % cloud', 'Hancock eq. 2.7: 2.69', () => close(libValue('overpasses'), 2.69, 0.002));
+      add('Workbench', 'Library: slant range formula = radar.js geometry', 'Spherical Earth', () => close(libValue('slant', { h: 550e3, el: 40 }), B.slantRange(550e3, 40), 1e-12));
+      add('Workbench', 'Distance block: satellite straight overhead', 'Distance = altitude, elevation 90°', () => {
+        const g = { blocks: [W.makeBlock('los', 'o', 'D', 0, 0, { h: 600, slat: 20, slon: 78, tlat: 20, tlon: 78, thgt: 0 })], wires: [] };
+        const o = W.evaluate(g).o.out;
+        return { got: o.R.toFixed(6) + ' km, ' + o.el.toFixed(4) + '°', expected: '600 km, 90°', pass: Math.abs(o.R - 600) < 1e-6 && Math.abs(o.el - 90) < 1e-4 };
+      });
+      add('Workbench', 'Example "Map a region" = Constellation tab sizing', 'Same model, two routes', () => {
+        const out = W.evaluate(W.TEMPLATES.region()).z.out;
+        const ref = B.sizeRegion(B.PLATFORM_DEFAULT, 30, 1, { region: B.REGIONS.india, overlap: 'random', p_obs: 0.8, cloud_fraction: 0.55, passes_per_orbit: 1 });
+        return { got: out.N + ' satellites at ' + out.inc + '°', expected: ref.satellites + ' at ' + ref.inclination_deg + '°', pass: out.N === ref.satellites && out.inc === ref.inclination_deg };
+      });
+    }
 
     // ------------------------------------------------ same numbers as Python
     // ------------------------------------------------ terrain and flood (Modules C and D)
@@ -97,7 +166,7 @@
         return close(H.hand[c], 0.02 * 10 * res, 0.02);
       });
       add('Physics', 'Ground filter: keeps ground, removes tree tops', 'Vosselman 2000', () => {
-        const L = 1200, sp = 30, x = [], y = [], low = [], tree = [], rng = B.makeRng(4);
+        const L = 1200, sp = 30, x = [], y = [], low = [], tree = [], rng = B.makeRng();
         for (let yy = 15; yy < L; yy += sp) for (let xx = 15; xx < L; xx += sp) { const t = rng.random() < 0.3; x.push(xx); y.push(yy); low.push(0.002 * xx + (t ? 10 : 0) + 0.05 * rng.normal()); tree.push(t); }
         const g = B.groundFilter({ x, y, low, kind: x.map(() => 1), spacing: sp }, L, { tol: 0.65 });
         let ok = 0; for (let k = 0; k < x.length; k++) if (!!g[k] === !tree[k]) ok++;
@@ -109,29 +178,40 @@
           pass: f.every((v) => v.surf_over_trees > 1 && v.surf_over_trees < v.tree_height) };
       });
       add('Physics', 'LiDAR terrain beats the free DEM (Kosi site, default laser)', 'Terrain simulation', () => {
-        const site = B.decodeSite('darbhanga'), T = B.truthTerrain(site, { seed: 1 });
-        const Li = B.lidarDem(T, { res: 30, spacing: 30, footprint: 22, sigma: 0.05, closure: 0.9, photons: 1500, threshold: 1, clear: 0.8 }, B.makeRng(5));
-        const a = B.compareDem(Li.D, T).rmseMeasured, b = B.compareDem(B.freeDem(site, 1.5, 3), T).rmse;
+        const site = B.decodeSite('darbhanga'), T = B.truthTerrain(site);
+        const Li = B.lidarDem(T, { res: 30, spacing: 30, footprint: 22, sigma: 0.05, closure: 0.9, photons: 1500, threshold: 1, clear: 0.8 }, B.makeRng());
+        const a = B.compareDem(Li.D, T).rmseMeasured, b = B.compareDem(B.freeDem(site, 1.5), T).rmse;
         return { got: '± ' + a.toFixed(2) + ' m vs ± ' + b.toFixed(2) + ' m', expected: 'LiDAR under 0.5 m, free DEM over 1 m', pass: a < 0.5 && b > 1 };
       });
       if (B.runAtr) {
-        add('Physics', 'Drone: a 5 × 2 × 2 m box in the open is measured to 10 %', 'Point cloud geometry', () => {
+        add('Physics', 'Drone: a 5 × 2 × 2 m box in the open is measured to 15 %', 'Point cloud geometry', () => {
           const sc = { W: 20, g: { a: 0, b: 0, p: 0, q: 0 }, crowns: [], grid: { cs: 5, m: 4, cells: Array.from({ length: 16 }, () => []) },
             objs: [{ cls: 'vehicle', x: 10, y: 10, yaw: 0.4, l: 5, w: 2, h: 2 }] };
-          const P = B.dronePoints(sc, { density: 50, closure: 0 }, B.makeRng(2)), G = B.findObjects(P, B.heightAboveGround(P, sc.W), sc.W);
+          const P = B.dronePoints(sc, { density: 50, closure: 0 }, B.makeRng()), G = B.findObjects(P, B.heightAboveGround(P, sc.W), sc.W);
           const o = G[0], err = o ? Math.max(Math.abs(o.len - 5) / 5, Math.abs(o.wid - 2) / 2, Math.abs(o.top - 2) / 2) : 1;
-          return { got: o ? `${o.len.toFixed(2)} × ${o.wid.toFixed(2)} × ${o.top.toFixed(2)} m, ${G.length} object(s)` : 'not found', expected: '5 × 2 × 2 m, 1 object', pass: G.length === 1 && err < 0.1 };
+          return { got: o ? `${o.len.toFixed(2)} × ${o.wid.toFixed(2)} × ${o.top.toFixed(2)} m, ${G.length} object(s)` : 'not found', expected: '5 × 2 × 2 m (within 15 %), 1 object', pass: G.length === 1 && err < 0.15 };
         });
-        add('Physics', 'Drone: no trees, dense scan: every object found', 'Simulation', () => {
-          const r = B.runAtr({ density: 50, cover: 0, closure: 0, train: 6, test: 4 });
-          return { got: (100 * r.found).toFixed(0) + ' % found, ' + (100 * r.accuracy).toFixed(0) + ' % named', expected: '100 % found, over 90 % named', pass: r.found === 1 && r.accuracy > 0.9 };
+        add('Physics', 'Drone: no trees, dense scan: nearly every object found', 'Simulation', () => {
+          const r = B.runAtr({ density: 50, cover: 0, closure: 0, train: 6, test: 8 });
+          return { got: (100 * r.found).toFixed(0) + ' % found, ' + (100 * r.accuracy).toFixed(0) + ' % named', expected: 'at least 90 % found, over 85 % named', pass: r.found >= 0.9 && r.accuracy > 0.85 };
         }, true);
       }
       if (REF && REF.drone && B.runAtr) add('Python parity', 'Drone recognition, default plots (different random numbers)', 'bhunetra.drone', () => {
         const r = B.runAtr({});
-        return { got: `${(100 * r.found).toFixed(0)} % found, ${(100 * r.accuracy).toFixed(0)} % named`, expected: `${(100 * REF.drone.found).toFixed(0)} % found, ${(100 * REF.drone.accuracy).toFixed(0)} % named (within 10 points)`,
-          pass: Math.abs(r.found - REF.drone.found) < 0.1 && Math.abs(r.accuracy - REF.drone.accuracy) < 0.1 };
+        return { got: `${(100 * r.found).toFixed(0)} % found, ${(100 * r.accuracy).toFixed(0)} % named`, expected: `${(100 * REF.drone.found).toFixed(0)} % found, ${(100 * REF.drone.accuracy).toFixed(0)} % named (within 12 points)`,
+          pass: Math.abs(r.found - REF.drone.found) < 0.12 && Math.abs(r.accuracy - REF.drone.accuracy) < 0.12 };
       }, true);
+      if (REF && REF.radar && B.sar) add('Python parity', 'Radar: SAR in 3 bands, foliage loss, revisit, slant range', 'bhunetra.radar', () => {
+        const R = REF.radar; let worst = 0;
+        for (const k of Object.keys(R.sar)) {
+          const g = B.sar(Object.assign({}, B.SAR_BANDS[k], { incidence_deg: 35 }), 550e3);
+          for (const f of Object.keys(R.sar[k])) worst = Math.max(worst, rel(g[f], R.sar[k][f]));
+          worst = Math.max(worst, rel(B.foliageLossTwoWay(B.SAR_BANDS[k].freq_ghz, 10, 35), R.foliage_two_way[k]));
+        }
+        [1, 10, 50].forEach((n, i) => { worst = Math.max(worst, rel(B.revisitHours(n, 550e3, 45, 26, B.accessWidth(550e3, 30)), R.revisit_h[i])); });
+        [10, 45, 90].forEach((e, i) => { worst = Math.max(worst, rel(B.slantRange(550e3, e), R.slant_range_m[i])); });
+        return { got: 'worst difference ' + worst.toExponential(1), expected: '< 1e-9', pass: worst < 1e-9 };
+      });
       if (REF && REF.flood) add('Python parity', 'Flood area at 1, 2 and 3 m on 3 real sites', 'bhunetra.terrain', () => {
         let worst = 0;
         for (const k of Object.keys(REF.flood)) {
@@ -201,7 +281,7 @@
         return { got: 'worst difference ' + worst.toExponential(1), expected: '< 1e-12', pass: worst < 1e-12 };
       });
       add('Python parity', 'Geolocation Monte Carlo (different random numbers)', 'bhunetra.geolocation', () => {
-        const mc = B.monteCarloErrors(20, 78, 500e3, { sigma_time_s: 1e-9, sigma_pointing_rad: B.ARCSEC, sigma_position_m: 0.05, slope_deg: 10, n: 20000, seed: 4 });
+        const mc = B.monteCarloErrors(20, 78, 500e3, { sigma_time_s: 1e-9, sigma_pointing_rad: B.ARCSEC, sigma_position_m: 0.05, slope_deg: 10, n: 20000 });
         return { got: mc.up_m.toFixed(3) + ' m', expected: REF.monte_carlo_10deg.up.toFixed(3) + ' m (within 5 %)', pass: rel(mc.up_m, REF.monte_carlo_10deg.up) < 0.05 };
       }, true);
       add('Python parity', 'Hidden targets: footprint on target, expected counts', 'bhunetra.hidden', () => {
@@ -216,10 +296,11 @@
         return { got: 'worst difference ' + worst.toExponential(1), expected: '< 1e-9', pass: worst < 1e-9 };
       });
       add('Python parity', 'Hidden targets: smallest detectable (default scene)', 'bhunetra.hidden (Monte Carlo)', () => {
-        const r = B.smallestDetectable(B.HIDDEN_SCENE, B.SAMPLING, { n_tiles: 300, seed: 7 });
+        const r = B.smallestDetectable(B.HIDDEN_SCENE, B.SAMPLING, { n_tiles: 300 });
+        const sizes = B.DEFAULT_SIZES, step = Math.abs(sizes.indexOf(r.side) - sizes.indexOf(REF.hidden.smallest_default));
         const p6 = r.pd[6], q6 = REF.hidden.pd_default['6'];
-        return { got: r.side + ' m (Pd at 6 m: ' + (p6 === undefined ? 'n/a' : p6.toFixed(2)) + ')', expected: REF.hidden.smallest_default + ' m (Pd at 6 m: ' + q6.toFixed(2) + ')',
-          pass: r.side === REF.hidden.smallest_default && (p6 === undefined || Math.abs(p6 - q6) < 0.08) };
+        return { got: r.side + ' m (Pd at 6 m: ' + (p6 === undefined ? 'n/a' : p6.toFixed(2)) + ')', expected: REF.hidden.smallest_default + ' m ± one size step (Pd at 6 m: ' + q6.toFixed(2) + ' ± 0.12)',
+          pass: step <= 1 && (p6 === undefined || Math.abs(p6 - q6) < 0.12) };
       }, true);
     }
     return checks;

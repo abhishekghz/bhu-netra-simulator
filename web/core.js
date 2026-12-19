@@ -28,9 +28,19 @@
   const ARCSEC = Math.PI / (180 * 3600);
 
   // ------------------------------------------------------------ random numbers
-  // Seeded generator (sfc32) so every run can be repeated exactly.
-  function makeRng(seed) {
-    let a = (seed >>> 0) ^ 0xdeadbeef, b = 0x9e3779b9, c = 0x243f6a88, d = 0xb7e15162;
+  // sfc32 generator started from the browser's (or Node's) entropy: every run differs.
+  const entropy = () => {
+    const c = typeof globalThis !== 'undefined' && globalThis.crypto;
+    if (c && c.getRandomValues) return c.getRandomValues(new Uint32Array(1))[0];
+    return Math.floor(Math.random() * 4294967296);
+  };
+  const makeRng = () => sfc32(entropy());
+  // Figures that redraw on every input change use numbers drawn once when the page opens,
+  // so the picture does not flicker while inputs move. Each figure name gets its own stream.
+  const PAGE_DRAW = entropy();
+  const pageRng = (name) => { let h = PAGE_DRAW; for (const ch of String(name)) h = Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0; return sfc32(h); };
+  function sfc32(start) {
+    let a = (start >>> 0) ^ 0xdeadbeef, b = 0x9e3779b9, c = 0x243f6a88, d = 0xb7e15162;
     function next() {
       a >>>= 0; b >>>= 0; c >>>= 0; d >>>= 0;
       let t = (a + b) | 0;
@@ -450,7 +460,7 @@
   const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
   const unit = (a) => scale(a, 1 / Math.hypot(a[0], a[1], a[2]));
   function monteCarloErrors(latDeg, lonDeg, h, o) {
-    const rng = makeRng(o.seed || 1);
+    const rng = o.rng || makeRng();
     const n = o.n || 20000;
     const [e, nn, u] = localEnuBasis(latDeg, lonDeg);
     const ground = geodeticToEcef(latDeg, lonDeg, 0);
@@ -604,8 +614,8 @@
     return hits / nTiles;
   }
   function smallestDetectable(sc, s, o) {
-    o = Object.assign({ height_m: 2.5, reflectance_ratio: 1, p_fa: 0.01, p_d: 0.9, sizes: DEFAULT_SIZES, n_tiles: 200, seed: 1 }, o || {});
-    const rng = makeRng(o.seed);
+    o = Object.assign({ height_m: 2.5, reflectance_ratio: 1, p_fa: 0.01, p_d: 0.9, sizes: DEFAULT_SIZES, n_tiles: 200 }, o || {});
+    const rng = o.rng || makeRng();
     const thr = cfarThreshold(sc, s, o.p_fa, rng);
     const sizes = o.sizes.filter((x) => x <= sc.tile_m / 2);
     const pd = {};
@@ -662,8 +672,8 @@
       f1: precision + recall ? 2 * precision * recall / (precision + recall) : 0, tp, tn, fp, fn };
   }
   function classifierStudy(sc, s, t, o) {
-    o = Object.assign({ p_fa: 0.01, n_train: 400, n_test: 400, seed: 5 }, o || {});
-    const rng = makeRng(o.seed);
+    o = Object.assign({ p_fa: 0.01, n_train: 400, n_test: 400 }, o || {});
+    const rng = o.rng || makeRng();
     const thr = o.threshold !== undefined ? o.threshold : cfarThreshold(sc, s, o.p_fa, rng);
     const make = (n) => {
       const tiles = [], y = [];
@@ -705,7 +715,7 @@
   // ------------------------------------------------------------ export
   const BHU = {
     C_LIGHT, H_PLANCK, MU_EARTH, R_EARTH_MEAN, R_EARTH_EQ, FLATTENING, J2, OMEGA_EARTH, SECONDS_PER_YEAR, ARCSEC, D2R, R2D,
-    makeRng, erf, normCdf, lgamma,
+    makeRng, pageRng, erf, normCdf, lgamma,
     PLATFORM_DEFAULT, HANCOCK_REFERENCE, HANCOCK_TABLE3,
     energyPerShot, groundSpeed, prrSingleTrack, swathWidth, minResolution, overpassesNeeded, overpassesNeededRandom,
     latitudeCircumference, orbitPeriod, passesPerYear, constellation, bestConstellation, table3,
