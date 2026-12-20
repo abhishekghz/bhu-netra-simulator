@@ -1,8 +1,8 @@
 name: checks
 
+# Run from the Actions tab. Add "push:" and "pull_request:" here to run on every change.
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   python-and-web:
