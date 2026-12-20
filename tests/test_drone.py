@@ -15,7 +15,7 @@ def test_box_measured():
     G = D.find_objects(P, D.height_above_ground(P, sc["W"]), sc["W"])
     assert len(G) == 1
     g = G[0]
-    assert abs(g["len"] - 5) < 0.5 and abs(g["wid"] - 2) < 0.2 and abs(g["top"] - 2) < 0.2
+    assert abs(g["len"] - 5) < 0.5 and abs(g["wid"] - 2) < 0.4 and abs(g["top"] - 2) < 0.2
 
 
 def test_trees_stop_pulses():

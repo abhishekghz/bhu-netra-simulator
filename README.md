@@ -31,26 +31,79 @@ round trip, found or not) and compares the revisit flown with the formula.
 
 ![Simulate](results/screenshots/simulate_map.png)
 
-Examples: *Map a region* · *Satellite to point distance* · *Radar + LiDAR:
-hidden vehicle* · *Formula from a paper*.
+Examples: *India: radar watch over five sites* · *India: border watch* ·
+*Map a region* · *Satellite to point distance* · *Radar + LiDAR: hidden
+vehicle* · *Formula from a paper*. For each site the side panel gives the
+revisit flown and from the formula, the expected time to find a hidden target,
+and the chance of finding it within 24 hours.
+
+![India](results/screenshots/simulate_india.png)
+
+## Your data and your model
+
+Drop files on the board, or use **Open**:
+
+* **Satellites from TLE**: real satellites (CelesTrak, Space-Track) fly on their own orbits.
+* **LiDAR points**: LAS or text `x y z`; shown from above with point count and density.
+* **Detector results**: what your trained model scored on your data (P_d,
+  false alarms per km², ROC). Its P_d replaces the radar model in the simulation.
+
+The command bar above the board runs commands: `help`, `example border`,
+`set s.N 48`, `run 2`, `dist 550 40`, `revisit 24 550 45 26 30`, `need 1 26`,
+`find 1.14 52`.
+
+![Data](results/screenshots/workbench_data.png)
+
+Your model runs in Python (ONNX, TorchScript, Keras, or a `predict` function)
+or in MATLAB (any trained network):
+
+```bash
+pip install numpy scipy onnxruntime
+python -m bhunetra demo demo_data                       # sample LAS, targets, TLE, sites
+python -m bhunetra detect demo_data/points.las --model my_cnn.onnx --truth demo_data/truth.csv --json results.json
+python -m bhunetra mission demo_data/points.las --model my_cnn.onnx --truth demo_data/truth.csv \
+       --tle demo_data/satellites.tle --sites demo_data/sites.csv --days 2
+```
+
+`model.json` next to the model says what it expects (channels, cell size,
+window, threshold); see [examples/models](examples/models/README.md) and
+[SIMULATOR.md](SIMULATOR.md#your-data-your-model-and-commands).
+
+## MATLAB
+
+`matlab/toolbox` is a native package: the formulas, the orbit simulation, TLE
+and LAS readers, your network on the data, and the Workbench in a MATLAB window
+(`bhunetra.workbench`, with a *Send to MATLAB* button).
+
+```matlab
+addpath('matlab/toolbox')
+res = bhunetra.simulate(bhunetra.indiaWatch(), 2);
+bhunetra.report(res); bhunetra.plotSimulation(res)
+```
+
+Install as a toolbox: `buildToolbox` in `matlab/` (R2023a or later) writes
+`BHU-NETRA-1.0.0.mltbx`. See [matlab/README.md](matlab/README.md).
 
 ## Other tabs
 
 Constellation · Accuracy · Hidden targets · Terrain · Flood · Drone ·
-Mission · Validation (60 checks, run live) · About
+Mission · Validation (64 checks, run live) · About
 
 ## Python
 
 ```bash
 pip install numpy scipy matplotlib pytest
-python -m pytest           # 47 tests
-node web/check.js          # the website's checks
+python -m pytest           # 56 tests
+node web/check.js          # the website's 64 checks
 ```
 
-MATLAB: see `matlab/README.md`. Method and assumptions:
+Method and assumptions:
 [SIMULATOR.md](SIMULATOR.md). Key numbers: [RESULTS.md](RESULTS.md).
 
 Abhishek Gautam and Arti · AcSIR Societal Programme 2026 · CSIR–CSIO
+
+To cite it, see [CITATION.cff](CITATION.cff). Contributions are welcome: see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 Coastlines: Natural Earth (public domain); no national borders drawn. Sites:
 Copernicus GLO-30 DEM (© DLR e.V. 2010-2014 and © Airbus Defence and Space

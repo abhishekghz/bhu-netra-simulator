@@ -26,6 +26,7 @@
     const feeds = (id, t) => g.wires.some((w) => w.from[0] === id && typeOf(w.to[0]) === t);
     const O = (b) => res[b.id].out, V = (b) => res[b.id].v;
     const sar = one('sar'), lid = one('lidar'), acc = one('access'), cl = one('cloud'), rv = one('revisit'), rd = one('radardet'), ld = one('lidardet');
+    const measured = (sensor) => all('detres').find((b) => (b.v.sensor || 'radar') === sensor && O(b).pd !== undefined);
     const notes = [];
 
     const reachFor = (sensor, h) => {
@@ -53,8 +54,13 @@
       const h = O(s).h, r = reachFor(sensor, h);
       cons.push({ name: s.name, N: Math.max(1, Math.round(O(s).N)), h, inc: O(s).inc, sensor, reach: r.km, how: r.how, swath: swathFor(sensor, r.km), passes: 2 });
     }
+    for (const b of all('tle')) {
+      const o = O(b), sensor = b.v.sensor || 'radar', km = B.groundDistance(o.h * 1e3, V(b).eta) / 1e3;
+      cons.push({ name: b.name, N: o.N, h: o.h, inc: o.inc, sensor, reach: km, how: 'pointing up to ' + V(b).eta + '° off nadir', swath: 2 * km, passes: 2, sats: o.sats });
+    }
     let total = cons.reduce((a, c) => a + c.N, 0);
-    if (total > MAX_SATS) { notes.push(`Showing ${MAX_SATS} of ${total} satellites`); for (const c of cons) c.N = Math.max(1, Math.floor(c.N * MAX_SATS / total)); total = MAX_SATS; }
+    if (total > MAX_SATS && cons.some((c) => c.sats)) notes.push(`Large constellation: ${total} satellites`);
+    else if (total > MAX_SATS) { notes.push(`Showing ${MAX_SATS} of ${total} satellites`); for (const c of cons) c.N = Math.max(1, Math.floor(c.N * MAX_SATS / total)); total = MAX_SATS; }
 
     const losPoint = new Set(g.wires.filter((w) => typeOf(w.to[0]) === 'los' && (w.to[1] === 'slat' || w.to[1] === 'slon')).map((w) => w.from[0]));
     const sites = all('target').filter((b) => !losPoint.has(b.id)).map((b) => ({ name: b.name, lat: O(b).lat, lon: O(b).lon }));
@@ -62,18 +68,42 @@
     const regions = all('region').map((b) => ({ name: b.name, lat: O(b).region.lat, lon: O(b).region.lon, area: O(b).area }));
     let pdLidar = null;
     if (ld) { const v = V(ld); pdLidar = B.poissonSf(Math.round(v.k), O(ld).mu / Math.max(1, v.n)); }
+    const mr = measured('radar'), ml = measured('lidar');
+    if (mr) notes.push('Radar P_d measured: ' + ((mr.v.det && mr.v.det.model) || 'your detector') + ' on ' + ((mr.v.det && mr.v.det.data) || 'your data'));
+    if (ml) { pdLidar = O(ml).pd / 100; notes.push('LiDAR P_d measured: ' + ((ml.v.det && ml.v.det.model) || 'your detector') + ' on ' + ((ml.v.det && ml.v.det.data) || 'your data')); }
     return {
       name: g.name || 'Workbench', cons, sites, stations, regions, notes,
       cloud: cl ? O(cl).cloud / 100 : 0, pobs: cl ? O(cl).pobs / 100 : 0.8,
-      pdRadar: rd ? O(rd).pd1 / 100 : null, pdLidar,
+      pdRadar: mr ? O(mr).pd / 100 : rd ? O(rd).pd1 / 100 : null, pdLidar,
       revisitFormula: rv ? O(rv).rev : null,
     };
+  }
+
+  // what the formulas expect at a site: mean revisit, and mean time to the first find
+  // (passes arrive at random times; a find needs a look that is not blocked and succeeds)
+  function predict(sc, q) {
+    let look = 0, find = 0;
+    for (const c of sc.cons) {
+      const L = c.sats ? c.sats.reduce((a, o) => a + B.looksPerSecond(o.h * 1e3, o.inc, q.lat, 2 * c.reach * 1e3, 2), 0)
+        : c.N * B.looksPerSecond(c.h * 1e3, c.inc, q.lat, 2 * c.reach * 1e3, 2);
+      const pd = c.sensor === 'radar' ? sc.pdRadar : c.sensor === 'lidar' ? (sc.pdLidar === null ? null : sc.pdLidar * (1 - sc.cloud)) : null;
+      look += L; if (pd !== null) find += L * pd;
+    }
+    return { revisit: look > 0 ? 1 / look : Infinity, find: find > 0 ? 1 / find : null, p24: find > 0 ? 1 - Math.exp(-find * 86400) : null };
   }
 
   // ------------------------------------------------------------------ propagation
   function create(sc) {
     const sats = [];
     sc.cons.forEach((c, ci) => {
+      if (c.sats) {
+        for (const o of c.sats) {
+          const r = Re + o.h, n = Math.sqrt(MU / r ** 3);
+          sats.push({ ci, id: sats.length + 1, name: o.name, r, n, i: o.inc * D2R, raan: o.raan * D2R, u0: o.u0 * D2R, vg: Re * n, reach: c.reach / Re,
+            sensor: c.sensor, inView: sc.sites.map(() => false), stView: sc.stations.map(() => false), pending: 0, fresh: [], lastTrail: -Infinity, lastPos: null });
+        }
+        return;
+      }
       const N = c.N, P = N <= 3 ? N : Math.max(1, Math.round(Math.sqrt(N))), S = Math.ceil(N / P);
       const r = Re + c.h, n = Math.sqrt(MU / r ** 3), i = c.inc * D2R;
       for (let k = 0; k < N; k++) {
@@ -84,7 +114,7 @@
     });
     const st = { sc, t: 0, sats, events: [], looks: sc.sites.map(() => 0), found: sc.sites.map(() => 0), clouded: sc.sites.map(() => 0),
       firstFound: sc.sites.map(() => null), lastLook: sc.sites.map(() => null), downlinks: 0, swept: sc.regions.map(() => 0), grids: sc.regions.map(makeGrid),
-      siteU: sc.sites.map((q) => unit(q.lat * D2R, q.lon * D2R)), stU: sc.stations.map((q) => unit(q.lat * D2R, q.lon * D2R)) };
+      siteU: sc.sites.map((q) => unit(q.lat * D2R, q.lon * D2R)), pred: sc.sites.map((q) => predict(sc, q)), stU: sc.stations.map((q) => unit(q.lat * D2R, q.lon * D2R)) };
     for (const s of sats) s.lastPos = position(s, 0);
     return st;
   }
@@ -171,7 +201,7 @@
   // satellite position in Earth-fixed coordinates, in Earth radii
   const satXYZ = (s, t) => { const p = position(s, t); const f = s.r / Re; return [p.u[0] * f, p.u[1] * f, p.u[2] * f]; };
 
-  const api = { scenario, create, advance, position, satXYZ, mapped, slant, elevation, Re };
+  const api = { scenario, predict, create, advance, position, satXYZ, mapped, slant, elevation, Re };
   B.SIM = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = B;
   if (typeof document === 'undefined') return;
@@ -300,9 +330,11 @@
       const n = st.looks[k], meas = n ? st.t / n : null, L = st.lastLook[k];
       h += `<h4>${esc(q.name)}</h4><table class="simtab"><tr><th>Looks</th><td>${n}</td></tr>`;
       h += `<tr><th>Revisit, flown</th><td>${meas ? hrs(meas) : '–'}</td></tr>`;
-      if (sc.revisitFormula !== null) h += `<tr><th>Revisit, formula</th><td>${hrs(sc.revisitFormula * 3600)}</td></tr>`;
+      const pr = st.pred[k];
+      if (isFinite(pr.revisit)) h += `<tr><th>Revisit, formula</th><td>${hrs(pr.revisit)}</td></tr>`;
       if (st.clouded[k]) h += `<tr><th>Blocked by cloud</th><td>${st.clouded[k]}</td></tr>`;
       if (sc.pdRadar !== null || sc.pdLidar !== null) h += `<tr><th>Target found</th><td>${st.found[k]} of ${n}${st.firstFound[k] !== null ? ' · first ' + clock(st.firstFound[k]) : ''}</td></tr>`;
+      if (pr.find !== null) h += `<tr><th>Expected time to find</th><td>${hrs(pr.find)}</td></tr><tr><th>Chance found in 24 h</th><td>${(100 * pr.p24).toFixed(1)} %</td></tr>`;
       if (L) h += `<tr><th>Last distance</th><td>${L.R.toFixed(1)} km</td></tr><tr><th>Elevation</th><td>${L.el.toFixed(1)}°</td></tr><tr><th>Off nadir</th><td>${L.off.toFixed(1)}°</td></tr><tr><th>Round trip</th><td>${L.rt.toFixed(3)} ms</td></tr>`;
       h += '</table>';
     });

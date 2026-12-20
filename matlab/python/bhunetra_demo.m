@@ -1,10 +1,10 @@
 %BHUNETRA_DEMO  Call the BHU-NETRA Python simulator from MATLAB.
 %   Needs MATLAB R2022a or later and Python 3.9+ with numpy and scipy installed.
 %   Run once:  pyenv('Version', '/path/to/python')   (check with: pyenv)
-%   Then run this script from the simulator/matlab folder.
+%   Then run this script from any folder.
 %   Not yet tested in MATLAB here; please report any error.
 
-simdir = fullfile(fileparts(mfilename('fullpath')), '..');
+simdir = fullfile(fileparts(mfilename('fullpath')), '..', '..');
 if count(py.sys.path, simdir) == 0
     insert(py.sys.path, int32(0), simdir);
 end

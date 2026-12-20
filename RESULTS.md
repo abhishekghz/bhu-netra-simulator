@@ -191,3 +191,25 @@ the top as 2.5 m. The true object is 6 × 2.5 × 2.5 m.
 
 ![Simulate, globe](results/screenshots/simulate_globe.png)
 ![Simulate, region](results/screenshots/simulate_region.png)
+
+## India and border watch (radar)
+
+24 L-band radar satellites at 550 km and 45°, pointing up to 30° off nadir;
+a vehicle under 10 m of crown, two passes compared (change detection):
+one look finds it 51.9 % of the time.
+
+| Site | Latitude | Revisit, formula | Revisit, flown (20 days) | Time to find, formula |
+|---|---|---|---|---|
+| Western Ghats forest | 14.1° N | 1.37 h | within 4 % | 2.64 h |
+| Kosi floodplain | 26.2° N | 1.14 h | within 4 % | 2.19 h |
+| Thar desert, Jaisalmer | 26.9° N | 1.12 h | within 4 % | 2.15 h |
+| Majuli, Brahmaputra | 27.0° N | 1.12 h | within 4 % | 2.15 h |
+| Leh, Ladakh | 34.2° N | 0.88 h | within 4 % | 1.71 h |
+
+Border watch (36 satellites, pointing up to 35°, seven points from the Rann of
+Kutch to Tawang): revisit 0.48 to 0.65 h, a find expected within 0.9 to 1.25 h
+at every point. A constellation written as TLE and read back flies exactly the
+same looks as the design.
+
+![India](results/screenshots/simulate_india.png)
+

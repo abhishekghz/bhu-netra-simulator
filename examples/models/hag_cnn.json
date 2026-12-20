@@ -1,0 +1,10 @@
+{
+  "channels": ["hag"],
+  "cell": 0.5,
+  "chip": 16,
+  "stride": 2,
+  "layout": "NCHW",
+  "output": "score",
+  "threshold": 0.5,
+  "min_gap": 4.0
+}

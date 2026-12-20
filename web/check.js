@@ -2,6 +2,7 @@
 // Exit code 0 when all pass.
 const B = require('./core.js');
 require('./radar.js');
+require('./data.js');
 require('./reference.js');
 require('./sites.js');
 require('./terrain.js');

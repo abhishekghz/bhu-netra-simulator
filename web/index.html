@@ -130,6 +130,8 @@ pre{overflow-x:auto;background:var(--panel);padding:10px 12px;border-radius:8px;
 .pt{position:absolute;z-index:3;top:50%;width:13px;height:13px;margin-top:-6.5px;border-radius:50%;background:var(--bg);border:2px solid var(--s2);cursor:crosshair;touch-action:none}
 .pt.in{left:-7px}.pt.out{right:-7px;background:var(--s2)}.pt.on{background:var(--s2)}
 .pt.rg{border-color:var(--canopy)}.pt.out.rg,.pt.on.rg{background:var(--canopy)}.pt:hover{transform:scale(1.35)}
+.wbcmd{display:flex;align-items:center;gap:8px;margin:0 0 8px}.wbcmd label{font:600 16px ui-monospace,Menlo,Consolas,monospace;color:var(--accent)}#wb_cmd{flex:1;font:13px ui-monospace,Menlo,Consolas,monospace;padding:7px 10px}
+.wbout{margin:0 0 10px;padding:8px 12px;max-height:220px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
 .wbx{padding:4px 10px}.wbx code{display:block;font-size:12px;white-space:normal}
 canvas.wbmap{display:block;width:100%;border-radius:0}
 .wbr.dv{display:block;padding:6px 12px;line-height:1.25}.wbr.dv b{display:block;font:700 24px/1.1 "Red Hat Display",sans-serif;color:var(--accent)}.wbr.dv span{font-size:12px;color:var(--muted)}.wbr.dz .lb{font-style:italic;padding:4px 0}
@@ -167,8 +169,10 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 <section class="band wbsec" data-view="workbench"><div class="wrap full">
  <div class="wbbar"><select id="wb_tpl" aria-label="Examples"></select><button id="wb_open">Open</button><button id="wb_save">Save</button><button id="wb_clear">Clear</button>
   <span class="seg wbzoom" role="group" aria-label="Zoom"><button id="wb_zo" title="Zoom out (Ctrl −)" aria-label="Zoom out">−</button><button id="wb_zr" title="Actual size (Ctrl 0)">100%</button><button id="wb_zi" title="Zoom in (Ctrl +)" aria-label="Zoom in">+</button><button id="wb_zf" title="Fit all blocks">Fit</button></span>
-  <button id="wb_sim" class="go" title="Fly the satellites set up on the board">▶ Simulate</button>
-  <input type="file" id="wb_file" accept=".json,application/json" hidden><span class="muted small">Click a tool to add · drag ● to ● to wire · Ctrl + wheel zooms</span></div>
+  <button id="wb_sim" class="go" title="Fly the satellites set up on the board">▶ Simulate</button><button id="wb_mat" hidden title="Send this design and its simulation set-up to the MATLAB workspace">Send to MATLAB</button>
+  <input type="file" id="wb_file" accept=".json,.tle,.txt,.las,.csv,.xyz,.pts" hidden><span class="muted small">Click a tool to add · drag ● to ● to wire · drop data files on the board · Ctrl + wheel zooms</span></div>
+ <div class="wbcmd"><label for="wb_cmd">›</label><input id="wb_cmd" type="text" autocomplete="off" spellcheck="false" placeholder="Command: help · example border · set s.N 48 · run 2 · dist 550 40"></div>
+ <pre id="wb_out" class="wbout" hidden></pre>
  <div class="wb"><aside id="wb_tools" class="wbtools" aria-label="Toolbox"></aside>
   <div id="wb_board" class="wbboard"><div id="wb_canvas"><svg id="wb_wires" aria-hidden="true"></svg></div></div>
   <aside id="wb_insp" class="wbinsp" aria-label="Inspector"></aside></div>
@@ -373,6 +377,7 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
    <h3>Modules</h3>
    <table class="sum"><tbody>
     <tr><th>Workbench</th><td>Blocks, wires and formulas from the papers; Simulate flies the design</td></tr>
+    <tr><th>Your data</th><td>TLE satellites, LiDAR points and your detector's results as blocks; drop files on the board; command bar (type help)</td></tr>
     <tr><th>Constellation</th><td>Satellites for a map (Module A)</td></tr>
     <tr><th>Accuracy</th><td>Link and error budget (Modules B, C)</td></tr>
     <tr><th>Hidden targets</th><td>Detector and classifier (Module E)</td></tr>
@@ -409,7 +414,7 @@ node web/check.js</pre>
 <footer class="band"><div class="wrap">BHU-NETRA · AcSIR Societal Programme 2026 · CSIR–CSIO</div></footer>
 
 <script src="core.js"></script>
-<script src="radar.js"></script>
+<script src="radar.js"></script><script src="data.js"></script>
 <script src="reference.js"></script>
 <script src="checks.js"></script>
 <script src="land.js"></script>

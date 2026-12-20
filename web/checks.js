@@ -163,8 +163,33 @@
         return { got: top.toFixed(3) + '°, latitude after one period off by ' + du.toExponential(1) + '°', expected: '45°, 0', pass: Math.abs(top - 45) < 0.01 && du < 1e-9 };
       });
       add('Simulation', 'Radar example: revisit flown for 20 days vs revisit formula', 'Revisit block', () => {
-        const { sc, st } = fly('radar', 20), flown = 20 * 24 / st.looks[0];
-        return { got: flown.toFixed(2) + ' h flown, ' + st.looks[0] + ' looks', expected: sc.revisitFormula.toFixed(2) + ' h ± 10 %', pass: Math.abs(flown / sc.revisitFormula - 1) < 0.1 };
+        const { sc, st } = fly('radar', 20), flown = 20 * 24 / st.looks[0], f = st.pred[0].revisit / 3600;
+        return { got: flown.toFixed(2) + ' h flown, ' + st.looks[0] + ' looks', expected: f.toFixed(2) + ' h ± 10 % (revisit block: ' + sc.revisitFormula.toFixed(2) + ' h)', pass: Math.abs(flown / f - 1) < 0.1 && Math.abs(f / sc.revisitFormula - 1) < 1e-9 };
+      });
+      add('Simulation', 'India example: revisit flown for 20 days at five sites, 8° to 35° N', 'Revisit formula at each latitude', () => {
+        const { sc, st } = fly('india', 20);
+        const r = st.looks.map((n, k) => (20 * 86400 / n) / st.pred[k].revisit), worst = Math.max(...r.map((x) => Math.abs(x - 1)));
+        return { got: sc.sites.length + ' sites, flown / formula from ' + Math.min(...r).toFixed(2) + ' to ' + Math.max(...r).toFixed(2), expected: '1 ± 0.15 at every site', pass: sc.sites.length === 5 && worst < 0.15 };
+      });
+      add('Simulation', 'India example: hidden vehicle found within 24 h', 'Time to find formula', () => {
+        const { st } = fly('india', 6), pr = st.pred[0], days = 6, flownRate = st.found[0] / (days * 86400);
+        return { got: 'one find every ' + (1 / flownRate / 3600).toFixed(2) + ' h flown, chance in 24 h ' + (100 * pr.p24).toFixed(1) + ' %', expected: 'about ' + (pr.find / 3600).toFixed(2) + ' h (± 40 %, few events)', pass: Math.abs(pr.find * flownRate - 1) < 0.4 };
+      });
+      add('Simulation', 'Border example: seven sites, every one looked at and the vehicle found within a day', 'Time to find formula', () => {
+        const { sc, st } = fly('border', 1), worst = Math.max(...st.pred.map((p) => p.find)) / 3600;
+        return { got: sc.sites.length + ' sites, looks ' + Math.min(...st.looks) + ' to ' + Math.max(...st.looks) + ', found at ' + st.found.filter((n) => n > 0).length + ' sites',
+          expected: 'all 7 (formula: slowest site ' + worst.toFixed(2) + ' h)', pass: sc.sites.length === 7 && st.found.every((n) => n > 0) && worst < 24 };
+      });
+      add('Simulation', 'Real satellites: a constellation read from TLE flies exactly like the same design', 'TLE reader', () => {
+        const t0 = Date.UTC(2026, 11, 20, 6), sc = fly('india', 0).sc, st0 = S.create(sc);
+        const txt = B.writeTLE(st0.sats.map((o, k) => ({ name: 'S' + (k + 1), h: 550, inc: 45, raan: o.raan * 180 / Math.PI + B.gmstDeg(t0), M: o.u0 * 180 / Math.PI })), t0);
+        const g = W.TEMPLATES.india(), s = g.blocks.find((b) => b.type === 'sat');
+        g.blocks.push(W.makeBlock('tle', 'tl', 'From TLE', 0, 0, { tle: txt, eta: 30 }));
+        g.blocks = g.blocks.filter((b) => b !== s);
+        const sc2 = S.scenario(g, W.evaluate(g)), a = S.create(sc), b = S.create(sc2);
+        S.advance(a, 86400, () => 0.5); S.advance(b, 86400, () => 0.5);
+        const same = a.looks.every((n, k) => n === b.looks[k]);
+        return { got: sc2.cons[0].N + ' satellites from TLE, ' + b.looks.join(' / ') + ' looks', expected: 'the design: ' + a.looks.join(' / '), pass: same && sc2.cons[0].sats.length === 24 };
       });
       add('Simulation', 'Every look: flown distance = slant range from its elevation', 'Spherical Earth', () => {
         const { sc, ev } = fly('radar', 3), h = sc.cons[0].h * 1e3, looks = ev.filter((e) => e.kind === 'look');

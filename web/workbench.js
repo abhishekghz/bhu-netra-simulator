@@ -309,6 +309,15 @@
       out: [{ k: 'p', label: 'Found by any', unit: '%' }],
       eq: ['P = 1 − Π (1 − P_i)'],
       run: (v) => ({ p: pct(B.fuse([v.p1, v.p2, v.p3, v.p4].map((x) => x / 100))) }) },
+    findtime: { group: 'Detection', label: 'Time to find', icon: '⏱',
+      in: [num('rev', 'Revisit', 'h', 2.3, { min: 0.01 }), num('pd', 'Found per look', '%', 50, { min: 0, max: 100 }), num('t', 'Time window', 'h', 24, { min: 0.1 })],
+      out: [{ k: 'tf', label: 'Expected time to find', unit: 'h' }, { k: 'p', label: 'Chance found in window', unit: '%' }, { k: 'n', label: 'Looks in window', unit: '' }],
+      eq: ['Looks come at rate 1 / revisit, finds at rate P_d / revisit', 'T_find = revisit / P_d', 'P(t) = 1 − exp(−t P_d / revisit)'],
+      run(v) {
+        const rate = (v.pd / 100) / v.rev;
+        if (!(rate > 0)) throw new Error('Nothing is found per look');
+        return { tf: 1 / rate, p: pct(1 - Math.exp(-rate * v.t)), n: v.t / v.rev };
+      } },
     drone: { group: 'Detection', label: 'Drone LiDAR check', icon: '✈', heavy: true,
       in: [num('density', 'Points per m²', '', 50, { min: 5 }), num('cover', 'Tree cover', '%', 60), num('closure', 'Canopy closure', '%', 80)],
       out: [{ k: 'found', label: 'Objects found', unit: '%' }, { k: 'named', label: 'Named correctly', unit: '%' }],
@@ -328,6 +337,43 @@
         const f = compile(b.v.expr, names);
         return { y: f(v) };
       } },
+    // ---------------------------------------------------------------- outside data
+    tle: { group: 'Data', label: 'Satellites from TLE', icon: '⇊',
+      opt: [{ k: 'sensor', label: 'Sensor on board', type: 'select', def: 'radar', options: [['radar', 'Radar (SAR)'], ['lidar', 'LiDAR'], ['sensor', 'Other']] }],
+      in: [num('eta', 'Pointing up to', '°', 30, { min: 0, max: 70 })],
+      out: [{ k: 'N', label: 'Satellites', unit: '' }, { k: 'h', label: 'Mean altitude', unit: 'km' }, { k: 'inc', label: 'Mean inclination', unit: '°' }, { k: 'reach', label: 'Reach, one side', unit: 'km' }],
+      eq: ['Two-line elements (CelesTrak, Space-Track)', 'a = (μ / n²)^(1/3), h = a − Re', 'node and position carried to the latest epoch, J2 drift of the node'],
+      run(v, b) {
+        if (!b.v.tle) throw new Error('Select the block and load a TLE file');
+        const t = tleMemo(b.v.tle), n = t.sats.length, mean = (k) => t.sats.reduce((a, o) => a + o[k], 0) / n;
+        return { N: n, h: mean('h'), inc: mean('inc'), reach: B.groundDistance(mean('h') * 1e3, v.eta) / 1e3, sats: t.sats, _note: (b.v.file ? b.v.file + ' · ' : '') + 'start ' + t.start.slice(0, 16).replace('T', ' ') + ' UTC' };
+      } },
+    points: { group: 'Data', label: 'LiDAR points (file)', icon: '⁘',
+      out: [{ k: 'n', label: 'Points', unit: '' }, { k: 'area', label: 'Area', unit: 'ha' }, { k: 'density', label: 'Density', unit: '/m²' }, { k: 'spacing', label: 'Point spacing', unit: 'm' }, { k: 'relief', label: 'Height range', unit: 'm' }],
+      eq: ['LAS 1.0 to 1.4, or text: x y z [class]', 'spacing = √(area / points)', 'Hidden-target detection on these points: python -m bhunetra detect <file> --model <your model>'],
+      run(v, b) {
+        const s = b.v.pts;
+        if (!s) throw new Error('Select the block and load a point file');
+        return { n: s.n, area: s.area / 1e4, density: s.density, spacing: s.spacing, relief: s.z1 - s.z0, _note: s.file + (POINTS.has(b.id) ? '' : ' · load it again to see the points') };
+      } },
+    detres: { group: 'Data', label: 'Detector results', icon: '◉',
+      opt: [{ k: 'sensor', label: 'Data from', type: 'select', def: 'radar', options: [['radar', 'Radar'], ['lidar', 'LiDAR']] }],
+      in: [num('far', 'False alarms allowed', '/km²', 0, { min: 0 })],
+      out: [{ k: 'pd', label: 'Found per look', unit: '%' }, { k: 'fa', label: 'False alarms', unit: '/km²' }, { k: 'prec', label: 'Precision', unit: '%' }, { k: 'n', label: 'Targets scored', unit: '' }],
+      eq: ['P_d = targets found / targets', 'False alarms = wrong detections / area', 'False alarms allowed > 0: the best P_d on the curve within that limit',
+        'Results from: python -m bhunetra detect <data> --model <model> --truth <targets> --json results.json'],
+      run(v, b) {
+        const d = b.v.det;
+        if (!d) throw new Error('Select the block and load a results file');
+        if (d.pd === undefined) throw new Error('No targets to score against: run detect with --truth');
+        let pd = d.pd, fa = d.far_per_km2;
+        if (v.far > 0 && d.roc && d.roc.length) {
+          const ok = d.roc.filter((r) => r.far_per_km2 <= v.far);
+          const best = ok.length ? ok.reduce((a, r) => (r.pd > a.pd ? r : a)) : { pd: 0, far_per_km2: 0 };
+          pd = best.pd; fa = best.far_per_km2;
+        }
+        return { pd: pct(pd), fa, prec: pct(d.precision), n: d.targets, _note: d.model + ' on ' + d.data };
+      } },
     display: { group: 'Output', label: 'Display', icon: '▣',
       in: ['a', 'b', 'c', 'd', 'e', 'f'].map((k, i) => num(k, 'Value ' + (i + 1), '', NaN)), out: [],
       run: () => ({}) },
@@ -337,7 +383,10 @@
         { k: 'steps', label: 'Points', type: 'number', def: 30 }, { k: 'logy', label: 'Log scale (y)', type: 'select', def: 'no', options: [['no', 'No'], ['yes', 'Yes']] }],
       run: () => ({}) },
   };
-  const GROUPS = ['Sources', 'Sensors', 'Geometry', 'Coverage', 'Detection', 'Maths', 'Output'];
+  const GROUPS = ['Sources', 'Data', 'Sensors', 'Geometry', 'Coverage', 'Detection', 'Maths', 'Output'];
+  const POINTS = new Map();   // point clouds loaded in this session, by block id (too big to save with the design)
+  const tleCache = new Map();
+  const tleMemo = (text) => { if (!tleCache.has(text)) { if (tleCache.size > 20) tleCache.clear(); tleCache.set(text, B.readTLE(text)); } return tleCache.get(text); };
 
   function portsOf(b) {
     const T = TYPES[b.type];
@@ -458,10 +507,34 @@
       s = makeBlock('sweep', 'w', 'Energy vs altitude', 540, 240, { src: 'n.value', from: 300e3, to: 700e3, steps: 30, logy: 'no' });
     return { name: 'Formula from a paper', blocks: [n, f, d, s], wires: [W('n', 'value', 'f', 'h'), W('f', 'y', 'd', 'a'), W('f', 'y', 'w', 'y')] };
   }
+  // radar satellites watching named sites over India, with ground stations at Bengaluru and Lucknow
+  function T_watch(name, N, eta, sites) {
+    const [first] = sites, short = first[1].split(',')[0];
+    const bl = [
+      makeBlock('region', 'r', 'India', 20, 20), makeBlock('sat', 's', 'Radar satellites', 20, 330, { h: 550, inc: 45, N }),
+      makeBlock('access', 'a', 'Pointing', 20, 600, { eta }), makeBlock('sar', 'q', 'L-band SAR', 280, 20),
+      makeBlock('radardet', 'x', 'Radar finds vehicle', 280, 330), makeBlock('revisit', 'v', 'Revisit at ' + short, 540, 20, { t: 24 }),
+      makeBlock('findtime', 'f', 'Time to find at ' + short, 540, 330), makeBlock('display', 'd', 'Result', 800, 20),
+      makeBlock('station', 'g', 'Ground station, Bengaluru', 800, 330), makeBlock('station', 'l', 'Ground station, Lucknow', 800, 600, { lat: 26.85, lon: 80.95 }),
+      ...sites.map(([id, n, lat, lon], i) => makeBlock('target', id, n, 1060, 20 + 170 * i, { lat, lon, hgt: 100 })),
+    ];
+    return { name, blocks: bl, wires: [
+      W('s', 'h', 'a', 'h'), W('s', 'h', 'q', 'h'), W('s', 'h', 'g', 'h'), W('s', 'h', 'l', 'h'),
+      W('q', 'loss', 'x', 'loss'), W('q', 'nesz', 'x', 'nesz'), W('q', 'cell', 'x', 'cell'),
+      W('s', 'N', 'v', 'N'), W('s', 'h', 'v', 'h'), W('s', 'inc', 'v', 'inc'), W(first[0], 'lat', 'v', 'lat'), W('a', 'width', 'v', 'w'),
+      W('v', 'rev', 'f', 'rev'), W('x', 'pd1', 'f', 'pd'),
+      W('v', 'rev', 'd', 'a'), W('x', 'pd1', 'd', 'b'), W('f', 'tf', 'd', 'c'), W('f', 'p', 'd', 'd')] };
+  }
+  const T_india = () => T_watch('India: radar watch over five sites', 24, 30, [
+    ['k', 'Kosi floodplain, Darbhanga', 26.15, 85.9], ['j', 'Thar desert, Jaisalmer', 26.92, 70.9], ['m', 'Majuli, Brahmaputra', 26.95, 94.17],
+    ['w', 'Western Ghats forest', 14.1, 74.8], ['e', 'Leh, Ladakh', 34.15, 77.58]]);
+  const T_border = () => T_watch('India: border watch', 36, 35, [
+    ['k', 'Rann of Kutch', 23.9, 69.9], ['b', 'Barmer', 25.75, 71.4], ['j', 'Jaisalmer', 26.92, 70.9], ['t', 'Attari, Amritsar', 31.6, 74.6],
+    ['e', 'Leh, Ladakh', 34.15, 77.58], ['n', 'Nathu La, Sikkim', 27.39, 88.83], ['w', 'Tawang', 27.59, 91.86]]);
   function W(a, ak, b, bk) { return { from: [a, ak], to: [b, bk] }; }
-  const TEMPLATES = { region: T_region, distance: T_distance, radar: T_radar, formula: T_formula, blank: () => ({ name: 'Blank', blocks: [], wires: [] }) };
+  const TEMPLATES = { india: T_india, border: T_border, region: T_region, distance: T_distance, radar: T_radar, formula: T_formula, blank: () => ({ name: 'Blank', blocks: [], wires: [] }) };
 
-  const api = { compile, CONSTANTS, FUNCS, LIB, formulaFromLib, TYPES, GROUPS, portsOf, numericFields, makeBlock, evaluate, TEMPLATES, nid };
+  const api = { POINTS, compile, CONSTANTS, FUNCS, LIB, formulaFromLib, TYPES, GROUPS, portsOf, numericFields, makeBlock, evaluate, TEMPLATES, nid };
   B.WB = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = B;
   if (typeof document === 'undefined') return;
@@ -542,6 +615,8 @@
     if (b.type === 'formula') body = `<div class="wbx"><code>${esc(b.v.outName || 'y')} = ${esc(b.v.expr)}</code></div>`;
     if (b.type === 'region') body = '<canvas class="wbmap"></canvas>';
     if (b.type === 'sweep') body = '<svg class="wbplot"></svg>';
+    if (b.type === 'points' && POINTS.has(b.id)) body = '<canvas class="wbmap"></canvas>';
+    if (b.type === 'detres' && b.v.det && b.v.det.roc) body = '<svg class="wbplot"></svg>';
     const note = r.err ? `<div class="wbe">${esc(r.err)}</div>` : (r.out && r.out._note ? `<div class="wbe n">${esc(r.out._note)}</div>` : '');
     return `<div class="wbh"><i>${T.icon}</i><span>${esc(b.name)}</span></div>${inRows}${body}${outRows}${note}`;
   }
@@ -558,6 +633,8 @@
       el.innerHTML = cardHtml(b);
       if (b.type === 'region') drawRegion(el.querySelector('canvas'), res[b.id], true);
       if (b.type === 'sweep') drawSweep(el.querySelector('svg'), b, res[b.id], 230, 120);
+      if (b.type === 'points' && POINTS.has(b.id)) drawPoints(el.querySelector('canvas'), POINTS.get(b.id));
+      if (b.type === 'detres' && b.v.det && b.v.det.roc) drawRoc(el.querySelector('svg'), b, 230, 120);
     }
     sizeCanvas();
   }
@@ -674,6 +751,10 @@
     }
     if (b.type === 'region') h += '<p class="muted small">Drag on the map to draw a box.</p><canvas id="wi_map" class="wbbig"></canvas>';
     if (b.type === 'drone') h += '<div class="btns"><button class="go" id="wi_run">Run drone simulation</button></div>';
+    if (DATA_EXT[b.type]) h += `<div class="btns"><button class="go" id="wi_load">Load file…</button></div><p class="muted small">${DATA_HELP[b.type]}</p>`;
+    if (b.type === 'tle') h += `<label class="f wide">Or paste two-line elements<textarea id="wi_tle" rows="4" spellcheck="false" placeholder="ISS (ZARYA)&#10;1 25544U ...&#10;2 25544 ...">${esc(b.v.tle || '')}</textarea></label>`;
+    if (b.type === 'points' && POINTS.has(b.id)) h += '<canvas id="wi_pts" class="wbbig"></canvas><p class="muted small">Seen from above, coloured by height.</p>';
+    if (b.type === 'detres' && b.v.det && b.v.det.roc) h += '<svg id="wi_roc" class="wbbig"></svg><p class="muted small">Targets found against false alarms per km², over all thresholds.</p>';
     if (b.type === 'sweep') h += '<svg id="wi_plot" class="wbbig"></svg>';
     if (r.err && b.type !== 'formula') h += `<div class="wbe">${esc(r.err)}</div>`;
     if (P.out.length && !r.err) h += `<table class="wbo">${P.out.map((p) => `<tr><th>${esc(p.label)}</th><td>${esc(fmt(r.out && r.out[p.k]))} ${esc(p.unit || '')}</td></tr>`).join('')}</table>`;
@@ -683,6 +764,84 @@
     bindInspector(b);
     if (b.type === 'region') { drawRegion($('wi_map'), r, false); bindMapDraw($('wi_map'), b); }
     if (b.type === 'sweep') drawSweep($('wi_plot'), b, r, 300, 200);
+    if ($('wi_load')) $('wi_load').onclick = () => pickFile(b);
+    if ($('wi_tle')) $('wi_tle').addEventListener('change', (ev) => { b.v.tle = ev.target.value; b.v.file = ''; refresh(); });
+    if ($('wi_pts')) drawPoints($('wi_pts'), POINTS.get(b.id));
+    if ($('wi_roc')) drawRoc($('wi_roc'), b, 300, 200);
+  }
+
+  // ------------------------------------------------------------- outside data
+  const DATA_EXT = { tle: '.tle,.txt', points: '.las,.csv,.xyz,.txt,.pts', detres: '.json' };
+  const DATA_HELP = {
+    tle: 'Two-line elements, for example from CelesTrak. Each satellite flies on its own orbit in the simulation.',
+    points: 'LAS (uncompressed) or text x y z [class]. Large files are fine; the points stay in this browser.',
+    detres: 'The JSON written by: python -m bhunetra detect &lt;data&gt; --model &lt;your model&gt; --truth &lt;targets&gt; --json results.json',
+  };
+  function pickFile(b) {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = b ? DATA_EXT[b.type] : '.json,.tle,.txt,.las,.csv,.xyz,.pts';
+    inp.onchange = () => { if (inp.files[0]) loadFile(inp.files[0], b).catch((e) => say('Could not read ' + inp.files[0].name + ': ' + e.message)); };
+    inp.click();
+  }
+  // a file goes into the given block, or into a new block of the kind it is
+  async function loadFile(f, b) {
+    const ext = f.name.split('.').pop().toLowerCase();
+    if (ext === 'las') return putPoints(B.readLAS(await f.arrayBuffer()), f.name, b);
+    const text = await f.text();
+    if (ext === 'json') {
+      const d = JSON.parse(text);
+      if (d.blocks && d.wires) { d.blocks = d.blocks.filter((q) => TYPES[q.type]); g = d; syncUid(); sel = null; recompute(); renderCards(); tidy(); refresh(); return say('Opened ' + f.name); }
+      if (d.kind !== 'bhunetra-detector') throw new Error('not a design or detector results file');
+      const keep = Object.fromEntries(['model', 'data', 'pd', 'far_per_km2', 'precision', 'targets', 'tp', 'fp', 'fn', 'threshold', 'area_km2'].map((k) => [k, d[k]]));
+      if (d.roc) { const st = Math.max(1, Math.floor(d.roc.length / 80)); keep.roc = d.roc.filter((r, i) => i % st === 0 || i === d.roc.length - 1).map((r) => ({ pd: r.pd, far_per_km2: r.far_per_km2 })); }
+      b = b && b.type === 'detres' ? b : newBlock('detres', 'Detector: ' + (d.model || 'results'));
+      b.v.det = keep; refresh();
+      return say(`${d.model}: P_d ${(100 * d.pd).toFixed(1)} %, ${fmt(d.far_per_km2)} false alarms per km² on ${d.data}`);
+    }
+    if (/^\s*1 \d{5}/m.test(text) && /^\s*2 \d{5}/m.test(text)) {
+      const t = B.readTLE(text);
+      b = b && b.type === 'tle' ? b : newBlock('tle', f.name.replace(/\.\w+$/, ''));
+      b.v.tle = text; b.v.file = f.name; refresh();
+      return say(`${t.sats.length} satellites from ${f.name}`);
+    }
+    return putPoints(B.readXYZ(text), f.name, b);
+  }
+  function putPoints(P, name, b) {
+    b = b && b.type === 'points' ? b : newBlock('points', name.replace(/\.\w+$/, ''));
+    POINTS.set(b.id, P);
+    b.v.pts = Object.assign(B.pointsSummary(P), { file: name });
+    refresh();
+    say(`${b.v.pts.n.toLocaleString('en-US')} points from ${name}, ${fmt(b.v.pts.density)} per m²`);
+  }
+  function newBlock(type, name) {
+    const [x, y] = freeSpot(type), b = makeBlock(type, nid(), name, x, y);
+    g.blocks.push(b); sel = b.id; selWire = null;
+    return b;
+  }
+  function drawPoints(cv, P) {
+    if (!cv || !P) return;
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 230, s = B.pointsSummary(P);
+    const H = Math.round(W * Math.min(1.2, Math.max(0.4, (s.y1 - s.y0) / Math.max(1e-9, s.x1 - s.x0))));
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
+    const c = cv.getContext('2d'); c.scale(dpr, dpr);
+    const step = Math.max(1, Math.floor(P.x.length / 60000)), sx = W / Math.max(1e-9, s.x1 - s.x0), sy = H / Math.max(1e-9, s.y1 - s.y0), dz = Math.max(1e-9, s.z1 - s.z0);
+    for (let k = 0; k < P.x.length; k += step) {
+      const t = (P.z[k] - s.z0) / dz;
+      c.fillStyle = `hsl(${(1 - t) * 220},70%,${35 + 25 * t}%)`;
+      c.fillRect((P.x[k] - s.x0) * sx, H - (P.y[k] - s.y0) * sy, 1.2, 1.2);
+    }
+  }
+  function drawRoc(svg, b, W, Hh) {
+    const d = b.v.det, pts = d.roc.filter((r) => isFinite(r.far_per_km2));
+    if (!svg || !pts.length) return;
+    svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+    const L = 36, Rm = 8, T = 8, Bm = 22, fmax = Math.max(1e-9, ...pts.map((r) => r.far_per_km2));
+    const X = (f) => L + f / fmax * (W - L - Rm), Y = (p) => T + (1 - p) * (Hh - T - Bm), r = res[b.id];
+    const op = r && !r.err ? `<circle cx="${X(r.out.fa).toFixed(1)}" cy="${Y(r.out.pd / 100).toFixed(1)}" r="4" fill="var(--accent)"/>` : '';
+    svg.innerHTML = `<line class="ax" x1="${L}" y1="${Hh - Bm}" x2="${W - Rm}" y2="${Hh - Bm}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${Hh - Bm}"/>
+      <text x="${L - 4}" y="${T + 8}" text-anchor="end">100%</text><text x="${L - 4}" y="${Hh - Bm}" text-anchor="end">0</text>
+      <text x="${W - Rm}" y="${Hh - 6}" text-anchor="end">${fmt(fmax)}</text><text x="${(L + W) / 2}" y="${Hh - 6}" text-anchor="middle">false alarms / km²</text>
+      <polyline class="ln" points="${pts.map((q) => X(q.far_per_km2).toFixed(1) + ',' + Y(q.pd).toFixed(1)).join(' ')}"/>${op}`;
   }
   function eqLibHelp() {
     return `<h4>Writing a formula</h4><ul class="wbeq"><li>+ − * / ^ and ( )</li><li>sin cos tan (radians), sind cosd tand (degrees), sqrt exp ln log10 abs min max db undb</li>
@@ -864,6 +1023,11 @@
     cv.addEventListener('pointercancel', end);
     bd.addEventListener('dragover', (ev) => ev.preventDefault());
     bd.addEventListener('drop', (ev) => {
+      if (ev.dataTransfer.files && ev.dataTransfer.files.length) {
+        ev.preventDefault();
+        for (const f of ev.dataTransfer.files) loadFile(f, null).catch((e) => say('Could not read ' + f.name + ': ' + e.message));
+        return;
+      }
       const t = ev.dataTransfer.getData('text/bhu-block');
       if (!t || !TYPES[t]) return;
       ev.preventDefault();
@@ -898,7 +1062,7 @@
     $('wb_open').addEventListener('click', () => $('wb_file').click());
     $('wb_file').addEventListener('change', async (ev) => {
       const f = ev.target.files[0]; if (!f) return;
-      try { const s = JSON.parse(await f.text()); if (!s.blocks || !s.wires) throw new Error('not a workbench file'); s.blocks = s.blocks.filter((b) => TYPES[b.type]); g = s; syncUid(); sel = null; recompute(); renderCards(); tidy(); refresh(); } catch (e) { alert('Could not open: ' + e.message); }
+      try { await loadFile(f, null); } catch (e) { say('Could not open ' + f.name + ': ' + e.message); }
       ev.target.value = '';
     });
     $('wb_clear').addEventListener('click', () => { g = TEMPLATES.blank(); sel = null; refresh(); });
@@ -909,17 +1073,144 @@
     $('wb_sim').addEventListener('click', () => { recompute(); if (root.BHU_SIM) root.BHU_SIM.open(B.SIM.scenario(g, res)); });
   }
 
+  // ------------------------------------------------------------- command line
+  const HELP = [
+    ['help', 'this list'],
+    ['example india | border | radar | region | distance | formula', 'load an example design'],
+    ['list', 'blocks on the board, with their ids'],
+    ['add <type> [name]', 'add a block; types: ' + Object.keys(TYPES).join(' ')],
+    ['set <block>.<input> <value>', 'change an input, e.g. set s.N 48 or set "Radar satellites".h 600'],
+    ['get <block>', 'inputs and results of a block'],
+    ['run <days>', 'fly the design and print what happened at each site'],
+    ['sim', 'open the moving map'],
+    ['dist <h km> <elevation °>', 'satellite to ground distance'],
+    ['revisit <N> <h km> <inc °> <lat °> [pointing °]', 'mean time between looks'],
+    ['need <hours> <lat °> [h km] [inc °] [pointing °]', 'satellites for a mean revisit'],
+    ['find <revisit h> <found per look %> [window h]', 'time to find a hidden target'],
+    ['load', 'open a file: TLE, LAS / CSV points, detector results, a saved design'],
+    ['fit · clear', 'zoom to fit · empty the board'],
+  ];
+  function say(t) { const o = $('wb_out'); if (!o) return; o.textContent = t; o.hidden = !t; }
+  function findBlock(q) {
+    q = String(q || '').replace(/"/g, '').trim();
+    return g.blocks.find((b) => b.id === q) || g.blocks.find((b) => b.name.toLowerCase() === q.toLowerCase()) || g.blocks.find((b) => b.name.toLowerCase().includes(q.toLowerCase()));
+  }
+  const nums = (a, n) => { const v = a.slice(0, n).map(Number); if (v.length < n || v.some((x) => !isFinite(x))) throw new Error('needs ' + n + ' numbers'); return v; };
+  function command(line) {
+    const a = (line.match(/(?:"[^"]*"|[^\s"])+/g) || []), c = (a.shift() || '').toLowerCase();
+    const h = (km) => km * 1e3;
+    switch (c) {
+      case '': return '';
+      case 'help': case '?': return HELP.map(([k, d]) => k.padEnd(48) + ' ' + d).join('\n');
+      case 'example': case 'india': case 'border': {
+        const k = c === 'example' ? (a[0] || '').toLowerCase() : c;
+        if (!TEMPLATES[k]) return 'Examples: ' + Object.keys(TEMPLATES).join(', ');
+        g = TEMPLATES[k](); syncUid(); sel = null; selWire = null; recompute(); renderCards(); tidy(); refresh(); fitZoom();
+        return 'Loaded "' + g.name + '". Try: run 2';
+      }
+      case 'list': return g.blocks.map((b) => b.id.padEnd(5) + ' ' + b.type.padEnd(9) + ' ' + b.name).join('\n') || 'The board is empty';
+      case 'add': {
+        const t = (a[0] || '').toLowerCase();
+        if (!TYPES[t]) return 'Types: ' + Object.keys(TYPES).join(' ');
+        addBlock(t, null, a[1] ? a.slice(1).join(' ').replace(/"/g, '') : null);
+        return 'Added ' + TYPES[t].label + ' as ' + sel;
+      }
+      case 'set': {
+        const target = a.slice(0, -1).join(' '), i = target.lastIndexOf('.'), val = a[a.length - 1];
+        if (i < 0 || a.length < 2) return 'Usage: set <block>.<input> <value>';
+        const b = findBlock(target.slice(0, i)), key = target.slice(i + 1).toLowerCase();
+        if (!b) return 'No block "' + target.slice(0, i) + '" (see: list)';
+        const T = TYPES[b.type], f = [...(T.in || []), ...(T.opt || [])].find((p) => p.k.toLowerCase() === key || (p.label || '').toLowerCase() === key);
+        if (!f) return b.name + ' inputs: ' + [...(T.in || []), ...(T.opt || [])].map((p) => p.k).join(', ');
+        b.v[f.k] = f.type === 'select' || f.type === 'text' ? val : Number(val);
+        refresh();
+        const r = res[b.id];
+        return `${b.name}: ${f.label || f.k} = ${val}` + (r && r.err ? '  (' + r.err + ')' : '');
+      }
+      case 'get': {
+        const b = findBlock(a.join(' '));
+        if (!b) return 'No such block (see: list)';
+        const r = res[b.id] || {}, P = portsOf(b);
+        return [b.name + ' (' + TYPES[b.type].label + ')', ...(TYPES[b.type].in || []).map((p) => '  ' + p.label + ' = ' + fmt(r.v ? r.v[p.k] : b.v[p.k]) + ' ' + (p.unit || '')),
+          ...(r.err ? ['  ! ' + r.err] : P.out.map((p) => '  → ' + p.label + ' = ' + fmt(r.out && r.out[p.k]) + ' ' + (p.unit || '')))].join('\n');
+      }
+      case 'run': {
+        const days = Math.min(60, Math.max(0.01, Number(a[0]) || 1));
+        recompute();
+        const sc = B.SIM.scenario(g, res);
+        if (!sc.cons.length) return 'Add satellites first (LEO satellite, Satellites from TLE, or Satellites to map a region)';
+        const st = B.SIM.create(sc);
+        B.SIM.advance(st, days * 86400, Math.random);
+        const hr = (x) => (isFinite(x) ? x.toFixed(2) + ' h' : '–');
+        const out = [`${sc.name}: ${days} days, ${st.sats.length} satellites, ${st.downlinks} downlinks`, ...sc.notes];
+        sc.sites.forEach((q, k) => {
+          const p = st.pred[k];
+          out.push(`${q.name.slice(0, 26).padEnd(26)} looks ${String(st.looks[k]).padStart(4)}  revisit ${hr(days * 24 / st.looks[k]).padStart(8)} (formula ${hr(p.revisit / 3600)})`
+            + (sc.pdRadar !== null || sc.pdLidar !== null ? `  found ${st.found[k]}${st.firstFound[k] !== null ? ', first after ' + hr(st.firstFound[k] / 3600) : ''}  (expected ${hr(p.find / 3600)})` : ''));
+        });
+        sc.regions.forEach((r, k) => out.push(`${r.name}: ${(100 * B.SIM.mapped(st, k)).toFixed(1)} % seen`));
+        if (!sc.sites.length) out.push('No ground points on the board: add one (add target) to count looks');
+        return out.join('\n');
+      }
+      case 'sim': recompute(); if (root.BHU_SIM) root.BHU_SIM.open(B.SIM.scenario(g, res)); return '';
+      case 'dist': {
+        const [hk, el] = nums(a, 2), R = B.slantRange(h(hk), el), eta = B.offNadirFromElevation(h(hk), el);
+        return `distance ${(R / 1e3).toFixed(2)} km, off nadir ${eta.toFixed(2)}°, ground distance ${(B.groundDistance(h(hk), eta) / 1e3).toFixed(1)} km, round trip ${(2 * R / B.C_LIGHT * 1e3).toFixed(3)} ms`;
+      }
+      case 'revisit': {
+        const [N, hk, inc, lat] = nums(a, 4), eta = a[4] !== undefined ? Number(a[4]) : 30, w = 2 * B.groundDistance(h(hk), eta);
+        return `mean revisit ${B.revisitHours(N, h(hk), inc, lat, w).toFixed(2)} h at ${lat}° (reach ${(w / 2e3).toFixed(0)} km each side)`;
+      }
+      case 'need': {
+        const [hours, lat] = nums(a, 2), hk = Number(a[2] || 550), inc = Number(a[3] || 45), eta = Number(a[4] || 30);
+        return `${B.satellitesForRevisit(hours, h(hk), inc, lat, 2 * B.groundDistance(h(hk), eta))} satellites at ${hk} km, ${inc}°, pointing ${eta}° for a ${hours} h revisit at ${lat}°`;
+      }
+      case 'find': {
+        const [rev, pd] = nums(a, 2), win = Number(a[2] || 24), rate = pd / 100 / rev;
+        return `expected time to find ${(1 / rate).toFixed(2)} h; chance within ${win} h ${(100 * (1 - Math.exp(-rate * win))).toFixed(1)} %`;
+      }
+      case 'load': pickFile(null); return '';
+      case 'fit': fitZoom(); return '';
+      case 'clear': g = TEMPLATES.blank(); sel = null; refresh(); return 'Board cleared';
+      default: return 'Unknown command "' + c + '". Type help';
+    }
+  }
+  function bindCommand() {
+    const inp = $('wb_cmd');
+    if (!inp) return;
+    const hist = [];
+    let hi = 0;
+    inp.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowUp' && hi > 0) { inp.value = hist[--hi]; ev.preventDefault(); return; }
+      if (ev.key === 'ArrowDown') { hi = Math.min(hist.length, hi + 1); inp.value = hist[hi] || ''; ev.preventDefault(); return; }
+      if (ev.key !== 'Enter') return;
+      const line = inp.value.trim();
+      if (line) { hist.push(line); hi = hist.length; }
+      say('…');
+      setTimeout(() => { try { say(command(line)); } catch (e) { say(e.message); } }, 10);
+      inp.value = '';
+    });
+  }
+
   function recompute() { res = evaluate(g, null, { cache }); }
   function refresh() { recompute(); renderCards(); renderWires(); renderInspector(); save(); }
 
   function init() {
     g = load(); syncUid();
     const sz = document.createElement('div'); sz.id = 'wb_zoom'; $('wb_board').appendChild(sz); sz.appendChild($('wb_canvas'));
-    renderToolbox(); bindBoard(); bindBar();
+    renderToolbox(); bindBoard(); bindBar(); bindCommand();
     recompute(); renderCards(); tidy(); refresh();
     window.addEventListener('resize', () => { renderCards(); renderWires(); });
     if (window.ResizeObserver) new ResizeObserver(() => applyZoom()).observe($('wb_board'));
     new MutationObserver(() => { renderCards(); renderWires(); renderInspector(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
-  root.BHU_WB = { init, redraw: () => { if (!g) return; renderCards(); if (needTidy) { tidy(); save(); } renderWires(); } };
+  const current = () => { recompute(); return { design: g, results: res, scenario: B.SIM ? B.SIM.scenario(g, res) : null }; };
+  root.BHU_WB = { init, current, command, loadFile, redraw: () => { if (!g) return; renderCards(); if (needTidy) { tidy(); save(); } renderWires(); } };
+  // MATLAB uihtml calls setup() with its component; the button then sends the design over as JSON
+  root.setup = function (hc) {
+    const btn = $('wb_mat');
+    if (!btn) return;
+    btn.hidden = false;
+    btn.addEventListener('click', () => { hc.Data = JSON.stringify(current()); btn.textContent = 'Sent ✓'; setTimeout(() => { btn.textContent = 'Send to MATLAB'; }, 1500); });
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

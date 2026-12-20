@@ -8,7 +8,7 @@ drone recognition of what is hidden under trees.
 
 **Use it in a browser:** open `web/index.html`. The website needs no server
 and no install and works offline; to share it, send the `web` folder (or a zip
-of it). Its Validation tab runs 60 checks live.
+of it). Its Validation tab runs 64 checks live.
 
 The first tab is the **Workbench**: pick blocks from a toolbox (satellite,
 region, ground point, LiDAR, radar, cloud, revisit, distance, detection,
@@ -26,24 +26,89 @@ turning Earth, on a map or a globe, at real time up to 10 days a second. When
 a site comes within the sensor's reach the radar signal or laser pulse is
 drawn and logged with its distance, elevation and round trip; looks blocked by
 cloud and targets found are marked; the data goes down when the satellite next
-sees a ground station. A region fills in as the swaths cross it. The side panel
-compares the revisit flown with the revisit formula. The other tabs: Constellation, Accuracy, Hidden targets, Terrain,
+sees a ground station. A region fills in as the swaths cross it. For each site
+the side panel puts the revisit flown next to the revisit formula, and gives
+the expected time to find a hidden target and the chance of finding it within
+24 hours.
+
+Two examples cover India: **India: radar watch over five sites** (24 L-band
+radar satellites, sites from the Western Ghats to Leh, ground stations at
+Bengaluru and Lucknow) and **India: border watch** (36 satellites, seven points
+from the Rann of Kutch to Tawang). The other tabs: Constellation, Accuracy, Hidden targets, Terrain,
 Flood, Drone, Mission, Validation, About.
 
 ## Quick start (Python)
 
 ```bash
 pip install numpy scipy matplotlib pytest
-python -m pytest                         # 47 tests
+python -m pytest                         # 56 tests
 python examples/module_a_results.py      # Table 3 check, overlap study, India sizing
 python examples/module_bc_results.py     # link budget, beam sensitivity, geolocation errors
-node web/check.js                        # the website's 60 checks, from a terminal
+node web/check.js                        # the website's 64 checks, from a terminal
 python web/make_reference.py             # refresh the Python values the website is checked against
 python tools/make_sites.py               # rebuild web/sites.js from open data (needs rasterio, pyproj)
 ```
 
-Results (CSV tables and PNG figures) are written to `results/`. MATLAB users:
-see `matlab/README.md`.
+Results (CSV tables and PNG figures) are written to `results/`.
+
+MATLAB: `matlab/toolbox` is a native package with the same models, the orbit
+simulation and the Workbench in a MATLAB window (`bhunetra.workbench`); see
+`matlab/README.md`.
+
+## Your data, your model, and commands
+
+The simulator takes outside data and a trained model, measures how well the
+model finds hidden targets on that data, and flies the constellation with that
+result:
+
+```
+LiDAR tile / radar image ──► your model ──► P_d, false alarms per km² (scored on known targets)
+TLE of real satellites, or a designed constellation ──► flight over the sites ──► looks, revisit, time to find
+```
+
+| Input | Formats |
+|---|---|
+| LiDAR points | LAS 1.0–1.4 (uncompressed), LAZ with `laspy`, text `x y z [class]`, `.npy` |
+| Images (radar or optical chips) | `.npy`, PNG, JPEG, TIFF (`--pixel` gives the size in m) |
+| Satellites | two-line elements (TLE) from CelesTrak or Space-Track |
+| Known targets | CSV `x, y [, class]` in the same coordinates as the data |
+| Sites | CSV `name, lat, lon` |
+| Model | ONNX (`onnxruntime`), TorchScript `.pt` (`torch`), Keras `.keras`/`.h5` (`tensorflow`), a `.py` file with `predict(x)`, or `baseline` |
+
+How a model wants its input is written once in `model.json` next to it:
+
+```json
+{ "channels": ["hag"], "cell": 0.5, "chip": 16, "stride": 2, "layout": "NCHW",
+  "output": "score", "threshold": 0.5, "min_gap": 4.0, "scale": [], "offset": [] }
+```
+
+`channels` picks from `hag` (highest return 0.25 to 4 m above the ground, the
+layer where vehicles sit), `dsm` (highest return above ground), `density`
+(returns per m²) and `under` (share of returns under the crown); `output` is
+`score` (one number per window), `logits2` (two classes) or `heatmap`. The
+model sees windows of `chip × chip`; `examples/models/hag_cnn.onnx` is a small
+hand-set convolution network that shows the format (it is not trained).
+
+```bash
+python -m bhunetra demo demo_data                                   # sample LAS, targets, TLE, sites
+python -m bhunetra detect demo_data/points.las --model my_cnn.onnx --truth demo_data/truth.csv --json results.json
+python -m bhunetra mission demo_data/points.las --model my_cnn.onnx --truth demo_data/truth.csv \
+       --tle demo_data/satellites.tle --sites demo_data/sites.csv --days 2
+python -m bhunetra simulate border --days 2 --N 48 --band P         # examples: india, border
+python -m bhunetra distance --h 550 --el 40                         # 812.07 km
+python -m bhunetra revisit --lat 26 --hours 1                       # 28 satellites
+```
+
+`mission` runs the model, scores it, then flies the satellites with the P_d it
+measured and prints how many satellites a 24-hour find would need.
+
+In the browser, the Workbench has three data blocks: **Satellites from TLE**,
+**LiDAR points (file)** and **Detector results** (the `results.json` above;
+its P_d replaces the radar model in the simulation, and a false-alarm limit
+picks the operating point on its curve). Files can also be dropped on the board.
+The command bar above the board runs the same kind of commands: `help`,
+`example border`, `set s.N 48`, `run 2`, `dist 550 40`, `revisit 24 550 45 26 30`,
+`need 1 26`, `find 1.14 52`.
 
 ## Updating and hosting the website
 
@@ -64,10 +129,14 @@ address. Until then, share the folder: it runs from the file system.
 | `bhunetra/hidden.py` | E | Hidden targets under canopy: Gaussian footprints over a forest tile, CFAR detector, logistic-regression classifier, smallest detectable target |
 | `bhunetra/terrain.py` | C, D | Real sites, slope-based ground filter, depression filling (priority-flood), height above the nearest river, flood maps |
 | `bhunetra/radar.py` | Radar | Viewing geometry (slant range, look and incidence angles, reach), revisit vs number of satellites, stripmap SAR (resolution, swath, NESZ), foliage loss, CFAR detection, fusion of sensors |
+| `bhunetra/data.py` | Data | Readers for LAS / text point clouds, images, TLE and target lists; LAS and TLE writers |
+| `bhunetra/detector.py` | Data | Points to image channels, the model slot (ONNX, TorchScript, Keras, Python), detections, scoring and ROC |
+| `bhunetra/mission.py` | Simulate | Orbits over a rotating Earth (designed or from TLE), looks, finds, downlinks; same model as `web/simulate.js` |
+| `bhunetra/__main__.py` | All | Command line: `python -m bhunetra simulate / detect / mission / distance / revisit / demo` |
 | `bhunetra/drone.py` | Tier 2 | Drone LiDAR over forest plots with hidden objects; ground removal, grouping, shape features, softmax classifier |
 | `tools/make_sites.py` | C, D | Builds `web/sites.js` from Copernicus GLO-30, the Meta/WRI canopy height map and ESA WorldCover |
-| `web/` | All | The browser simulator: `core.js` is a port of the Python modules, `terrain.js` and `drone.js` the Terrain, Flood and Drone code, `radar.js` the radar and revisit model, `workbench.js` the block editor and formula library, `simulate.js` the mission simulation (orbits, looks, downlinks), `checks.js` the validation suite, `app.js` the interface, `ui_terrain.js` and `ui_drone.js` the new tabs, `usecase.js` the Mission view, `sites.js` the real sites, `land.js` coastlines (Natural Earth, public domain) |
-| `matlab/` | All | Calling the Python package from MATLAB |
+| `web/` | All | The browser simulator: `core.js` is a port of the Python modules, `terrain.js` and `drone.js` the Terrain, Flood and Drone code, `radar.js` the radar and revisit model, `workbench.js` the block editor and formula library, `simulate.js` the mission simulation (orbits, looks, downlinks), `data.js` the TLE and point-cloud readers, `checks.js` the validation suite, `app.js` the interface, `ui_terrain.js` and `ui_drone.js` the new tabs, `usecase.js` the Mission view, `sites.js` the real sites, `land.js` coastlines (Natural Earth, public domain) |
+| `matlab/` | All | MATLAB toolbox (`+bhunetra`): formulas, orbit simulation, Workbench, tests, `.mltbx` build |
 
 ## Validation
 
@@ -90,6 +159,12 @@ address. Until then, share the folder: it runs from the file system.
 | Workbench: formula library vs simulator, example design vs Constellation tab | identical |
 | Simulation: ground track, distance at every look vs slant-range formula | exact |
 | Simulation: revisit flown for 20 days vs revisit formula; region mapped in a year | within 10 %; above 80 % |
+| India example: revisit flown at five sites from 14° to 34° N vs formula | within 4 % |
+| India and border examples: time to find a vehicle under trees, flown vs formula | within 5 %; found at every site in a day |
+| MATLAB toolbox vs web simulator: formulas and simulation | same to 1e-9 (`matlab/tests`) |
+| A Walker constellation written as TLE and read back, flown 1 day | same looks as the design, in Python and in the browser |
+| LAS written and read back; Python and browser TLE readers on one file | to the millimetre; same orbits |
+| Detector slot: ONNX example and a Python model on simulated plots | vehicles found ≥ 50 %; baseline ≥ 60 % |
 
 ### Two details needed to reproduce Table 3
 
@@ -236,6 +311,12 @@ each pass with the last one (change detection) cancels most of the forest
 clutter. The radar cues the place and time; the space LiDAR and then a drone
 LiDAR confirm and measure what is there. Combining the sensors raises the
 chance of finding the target above that of any one of them.
+
+Over India, 24 L-band radar satellites at 550 km and 45° (pointing up to 30°)
+revisit each of five sites every 0.9 to 1.4 hours; one look finds a vehicle
+under 10 m of crown about half the time (change detection), so a find is
+expected within 1.7 to 2.6 hours. Flown for 20 days, the revisit agrees with
+the formula to within 4 % at every site.
 
 ## Assumptions and limits (read before quoting numbers)
 

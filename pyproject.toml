@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bhunetra"
-version = "0.1.0"
+version = "1.0.0"
 description = "Open simulator for a spaceborne 3D LiDAR constellation (Project BHU-NETRA)"
 readme = "README.md"
 license = { text = "MIT" }
@@ -14,6 +14,8 @@ dependencies = ["numpy>=1.24", "scipy>=1.10"]
 [project.optional-dependencies]
 plots = ["matplotlib>=3.7"]
 test = ["pytest>=7"]
+models = ["onnxruntime>=1.16"]
+data = ["laspy[lazrs]>=2.4", "tifffile"]
 
 [tool.setuptools]
 packages = ["bhunetra"]
