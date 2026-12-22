@@ -1,4 +1,4 @@
-/* BHU-NETRA simulator: Workbench.
+/* GAGANAKSH: Workbench.
  * Blocks from a toolbox, joined by wires; each block computes its outputs from its inputs.
  * Formula blocks take any expression, or one picked from the formula library (papers).
  *
@@ -350,7 +350,7 @@
       } },
     points: { group: 'Data', label: 'LiDAR points (file)', icon: '⁘',
       out: [{ k: 'n', label: 'Points', unit: '' }, { k: 'area', label: 'Area', unit: 'ha' }, { k: 'density', label: 'Density', unit: '/m²' }, { k: 'spacing', label: 'Point spacing', unit: 'm' }, { k: 'relief', label: 'Height range', unit: 'm' }],
-      eq: ['LAS 1.0 to 1.4, or text: x y z [class]', 'spacing = √(area / points)', 'Hidden-target detection on these points: python -m bhunetra detect <file> --model <your model>'],
+      eq: ['LAS 1.0 to 1.4, or text: x y z [class]', 'spacing = √(area / points)', 'Run your detector on these points, then load its results file'],
       run(v, b) {
         const s = b.v.pts;
         if (!s) throw new Error('Select the block and load a point file');
@@ -361,7 +361,7 @@
       in: [num('far', 'False alarms allowed', '/km²', 0, { min: 0 })],
       out: [{ k: 'pd', label: 'Found per look', unit: '%' }, { k: 'fa', label: 'False alarms', unit: '/km²' }, { k: 'prec', label: 'Precision', unit: '%' }, { k: 'n', label: 'Targets scored', unit: '' }],
       eq: ['P_d = targets found / targets', 'False alarms = wrong detections / area', 'False alarms allowed > 0: the best P_d on the curve within that limit',
-        'Results from: python -m bhunetra detect <data> --model <model> --truth <targets> --json results.json'],
+        'Results file from your detector, scored against the known targets'],
       run(v, b) {
         const d = b.v.det;
         if (!d) throw new Error('Select the block and load a results file');
@@ -532,7 +532,7 @@
     ['k', 'Rann of Kutch', 23.9, 69.9], ['b', 'Barmer', 25.75, 71.4], ['j', 'Jaisalmer', 26.92, 70.9], ['t', 'Attari, Amritsar', 31.6, 74.6],
     ['e', 'Leh, Ladakh', 34.15, 77.58], ['n', 'Nathu La, Sikkim', 27.39, 88.83], ['w', 'Tawang', 27.59, 91.86]]);
   function W(a, ak, b, bk) { return { from: [a, ak], to: [b, bk] }; }
-  const TEMPLATES = { india: T_india, border: T_border, region: T_region, distance: T_distance, radar: T_radar, formula: T_formula, blank: () => ({ name: 'Blank', blocks: [], wires: [] }) };
+  const TEMPLATES = { india: T_india, border: T_border, region: T_region, distance: T_distance, radar: T_radar, formula: T_formula, blank: () => ({ name: 'Blank board', blocks: [], wires: [] }) };
 
   const api = { POINTS, compile, CONSTANTS, FUNCS, LIB, formulaFromLib, TYPES, GROUPS, portsOf, numericFields, makeBlock, evaluate, TEMPLATES, nid };
   B.WB = api;
@@ -638,7 +638,7 @@
     }
     sizeCanvas();
   }
-  // push cards down so none overlaps another (used after loading an example or a file)
+  // push cards down so none overlaps another (used after loading a scenario or a file)
   let needTidy = false;
   function tidy() {
     if (!$('wb_board').offsetParent) { needTidy = true; return; }
@@ -752,7 +752,7 @@
     if (b.type === 'region') h += '<p class="muted small">Drag on the map to draw a box.</p><canvas id="wi_map" class="wbbig"></canvas>';
     if (b.type === 'drone') h += '<div class="btns"><button class="go" id="wi_run">Run drone simulation</button></div>';
     if (DATA_EXT[b.type]) h += `<div class="btns"><button class="go" id="wi_load">Load file…</button></div><p class="muted small">${DATA_HELP[b.type]}</p>`;
-    if (b.type === 'tle') h += `<label class="f wide">Or paste two-line elements<textarea id="wi_tle" rows="4" spellcheck="false" placeholder="ISS (ZARYA)&#10;1 25544U ...&#10;2 25544 ...">${esc(b.v.tle || '')}</textarea></label>`;
+    if (b.type === 'tle') h += `<label class="f wide">Or paste two-line elements<textarea id="wi_tle" rows="4" spellcheck="false" placeholder="SATELLITE NAME&#10;1 .....&#10;2 .....">${esc(b.v.tle || '')}</textarea></label>`;
     if (b.type === 'points' && POINTS.has(b.id)) h += '<canvas id="wi_pts" class="wbbig"></canvas><p class="muted small">Seen from above, coloured by height.</p>';
     if (b.type === 'detres' && b.v.det && b.v.det.roc) h += '<svg id="wi_roc" class="wbbig"></svg><p class="muted small">Targets found against false alarms per km², over all thresholds.</p>';
     if (b.type === 'sweep') h += '<svg id="wi_plot" class="wbbig"></svg>';
@@ -773,9 +773,9 @@
   // ------------------------------------------------------------- outside data
   const DATA_EXT = { tle: '.tle,.txt', points: '.las,.csv,.xyz,.txt,.pts', detres: '.json' };
   const DATA_HELP = {
-    tle: 'Two-line elements, for example from CelesTrak. Each satellite flies on its own orbit in the simulation.',
+    tle: 'Two-line elements (NORAD format). Each satellite flies on its own orbit in the simulation.',
     points: 'LAS (uncompressed) or text x y z [class]. Large files are fine; the points stay in this browser.',
-    detres: 'The JSON written by: python -m bhunetra detect &lt;data&gt; --model &lt;your model&gt; --truth &lt;targets&gt; --json results.json',
+    detres: 'Results file (JSON) from your detector: targets found, false alarms and the ROC curve.',
   };
   function pickFile(b) {
     const inp = document.createElement('input');
@@ -791,7 +791,7 @@
     if (ext === 'json') {
       const d = JSON.parse(text);
       if (d.blocks && d.wires) { d.blocks = d.blocks.filter((q) => TYPES[q.type]); g = d; syncUid(); sel = null; recompute(); renderCards(); tidy(); refresh(); return say('Opened ' + f.name); }
-      if (d.kind !== 'bhunetra-detector') throw new Error('not a design or detector results file');
+      if (d.kind !== 'bhunetra-detector' && d.kind !== 'gaganaksh-detector') throw new Error('not a design or detector results file');
       const keep = Object.fromEntries(['model', 'data', 'pd', 'far_per_km2', 'precision', 'targets', 'tp', 'fp', 'fn', 'threshold', 'area_km2'].map((k) => [k, d[k]]));
       if (d.roc) { const st = Math.max(1, Math.floor(d.roc.length / 80)); keep.roc = d.roc.filter((r, i) => i % st === 0 || i === d.roc.length - 1).map((r) => ({ pd: r.pd, far_per_km2: r.far_per_km2 })); }
       b = b && b.type === 'detres' ? b : newBlock('detres', 'Detector: ' + (d.model || 'results'));
@@ -1051,7 +1051,7 @@
 
   // ------------------------------------------------------------- top bar
   function bindBar() {
-    $('wb_tpl').innerHTML = '<option value="">Load an example…</option>' + Object.keys(TEMPLATES).map((k) => `<option value="${k}">${esc(TEMPLATES[k]().name)}</option>`).join('');
+    $('wb_tpl').innerHTML = '<option value="">Scenarios…</option>' + Object.keys(TEMPLATES).map((k) => `<option value="${k}">${esc(TEMPLATES[k]().name)}</option>`).join('');
     $('wb_tpl').value = '';
     $('wb_tpl').addEventListener('change', (ev) => { if (!ev.target.value) return; g = TEMPLATES[ev.target.value](); syncUid(); sel = null; selWire = null; $('wb_board').scrollTo(0, 0); recompute(); renderCards(); tidy(); refresh(); ev.target.value = ''; });
     $('wb_save').addEventListener('click', () => {
@@ -1076,10 +1076,10 @@
   // ------------------------------------------------------------- command line
   const HELP = [
     ['help', 'this list'],
-    ['example india | border | radar | region | distance | formula', 'load an example design'],
+    ['scenario india | border | radar | region | distance | formula | blank', 'load a scenario'],
     ['list', 'blocks on the board, with their ids'],
     ['add <type> [name]', 'add a block; types: ' + Object.keys(TYPES).join(' ')],
-    ['set <block>.<input> <value>', 'change an input, e.g. set s.N 48 or set "Radar satellites".h 600'],
+    ['set <block>.<input> <value>', 'change an input: set s.N 48 · set "Radar satellites".h 600'],
     ['get <block>', 'inputs and results of a block'],
     ['run <days>', 'fly the design and print what happened at each site'],
     ['sim', 'open the moving map'],
@@ -1102,9 +1102,9 @@
     switch (c) {
       case '': return '';
       case 'help': case '?': return HELP.map(([k, d]) => k.padEnd(48) + ' ' + d).join('\n');
-      case 'example': case 'india': case 'border': {
-        const k = c === 'example' ? (a[0] || '').toLowerCase() : c;
-        if (!TEMPLATES[k]) return 'Examples: ' + Object.keys(TEMPLATES).join(', ');
+      case 'scenario': case 'india': case 'border': {
+        const k = c === 'scenario' ? (a[0] || '').toLowerCase() : c;
+        if (!TEMPLATES[k]) return 'Scenarios: ' + Object.keys(TEMPLATES).join(', ');
         g = TEMPLATES[k](); syncUid(); sel = null; selWire = null; recompute(); renderCards(); tidy(); refresh(); fitZoom();
         return 'Loaded "' + g.name + '". Try: run 2';
       }

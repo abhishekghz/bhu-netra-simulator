@@ -1,4 +1,4 @@
-/* BHU-NETRA simulator: outside data in the browser (same rules as bhunetra/data.py).
+/* GAGANAKSH: outside data in the browser (same rules as bhunetra/data.py).
  *
  * readTLE     two-line element sets -> circular orbits for the simulation, carried to a
  *             common start (latest epoch) with the J2 drift of the node

@@ -1,0 +1,6 @@
+/* Red Hat Display and Red Hat Text, SIL Open Font License 1.1 (OFL.txt) */
+@font-face{font-family:"Red Hat Display";font-weight:500;font-display:swap;src:url(red-hat-display-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Red Hat Display";font-weight:700;font-display:swap;src:url(red-hat-display-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Red Hat Text";font-weight:400;font-display:swap;src:url(red-hat-text-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Red Hat Text";font-weight:500;font-display:swap;src:url(red-hat-text-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Red Hat Text";font-weight:600;font-display:swap;src:url(red-hat-text-latin-600-normal.woff2) format("woff2")}

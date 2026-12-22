@@ -1,4 +1,4 @@
-/* BHU-NETRA simulator: user interface. All models live in core.js. */
+/* GAGANAKSH: user interface. All models live in core.js. */
 {
   const B = window.BHU;
   const $ = (id) => document.getElementById(id);
@@ -59,7 +59,7 @@
     ],
     e: [
       { legend: 'Sensor sampling', fields: [
-        SEL('e_spreset', 'Preset', 'netra10', [['netra10', 'BHU-NETRA design, 10 m'], ['hancock30', 'Wall-to-wall, 30 m (Hancock)'], ['gedi', 'GEDI-like sampling'], ['uav', 'Airborne or UAV LiDAR (Tier 2)'], ['custom', 'Custom']], { wide: true, preset: true }),
+        SEL('e_spreset', 'Preset', 'netra10', [['netra10', 'Reference design, 10 m'], ['hancock30', 'Wall-to-wall, 30 m (Hancock)'], ['gedi', 'GEDI-like sampling'], ['uav', 'Airborne or UAV LiDAR (Tier 2)'], ['custom', 'Custom']], { wide: true, preset: true }),
         F('e_d', 'Footprint diameter', 'm', 10, { min: 0.05 }), F('e_sp', 'Shot spacing', 'm', 10, { min: 0.2 }),
         F('e_passes', 'Passes combined', '', 1, { min: 1, step: 1 }), F('e_n', 'Signal photons per shot', '', 1500, { min: 0 }),
         F('e_rn', 'Photon height noise', 'm', 0.3, { min: 0.01 }), F('e_noise', 'Noise count rate', 'Hz', 1000, { min: 0 }),
@@ -112,7 +112,7 @@
     u_view: 'globe', u_sitemode: 'auto', u_slat: 22.3, u_slon: 80.6, u_point: 5,
     t_site: 'darbhanga', t_res: '30', t_closure: 90, t_clear: 80, t_free: 1.5, q_density: 50, q_cover: 60, q_closure: 80, q_nets: 50, q_hide: false, a_layout: 'random', // Terrain tab
     f_stage: 2, f_rate: 0.25, f_model: 'physics', f_time: 100 }); // Flood tab
-  const KEY = 'bhunetra.inputs.v2';
+  const KEY = 'gaganaksh.inputs.v2';
   let S = Object.assign({}, DEFAULTS);
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* storage unavailable */ }
   for (const k of Object.keys(S)) if (!(k in DEFAULTS)) delete S[k];
@@ -447,8 +447,8 @@
     const ai = B.scores(yTe, test.map((tl, i) => B.predictLogistic(model, B.features(tl)) >= 0.5 && loc[i]));
     const cf = B.scores(yTe, test.map((tl, i) => tl.stats.z_max > thr && loc[i]));
     const pdT = cf.recall;
-    // 4. one example tile for the pictures
-    const ex = B.simulateTile(sc, s, t, B.pageRng('rq3-example'));
+    // 4. one tile for the pictures
+    const ex = B.simulateTile(sc, s, t, B.pageRng('rq3-tile'));
     prog.value = 1; prog.hidden = true; $('e_run').disabled = false;
     const need = S.e_pd / 100;
     const firstOk = curve.find((c) => c[1] >= need);

@@ -1,4 +1,6 @@
-# BHU-NETRA simulator
+# GAGANAKSH simulator
+
+Developed by **Abhishek Gautam**.
 
 Simulator for a spaceborne 3D LiDAR and radar constellation: mapping terrain
 and finding objects hidden under trees.
@@ -48,7 +50,7 @@ Drop files on the board, or use **Open**:
 * **Detector results**: what your trained model scored on your data (P_d,
   false alarms per km², ROC). Its P_d replaces the radar model in the simulation.
 
-The command bar above the board runs commands: `help`, `example border`,
+The command bar above the board runs commands: `help`, `scenario border`,
 `set s.N 48`, `run 2`, `dist 550 40`, `revisit 24 550 45 26 30`, `need 1 26`,
 `find 1.14 52`.
 

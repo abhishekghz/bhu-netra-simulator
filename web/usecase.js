@@ -1,4 +1,4 @@
-/* BHU-NETRA simulator: the "Mission view" tab. It follows one design from the
+/* GAGANAKSH: the "Mission view" tab. It follows one design from the
  * region to a found target: how many satellites (RQ1), where they fly, how
  * often they pass over a site, whether the space LiDAR flags a hidden object
  * there (RQ3), and how a UAV LiDAR confirms it. Below that, the map filling in
@@ -360,7 +360,7 @@
     const s = Object.assign({}, UAV, { band_low_m: S.e_blo });
     const t = E.t;
     await tick();
-    const ex = B.simulateTile(sc, s, t, B.pageRng('hidden-example'));
+    const ex = B.simulateTile(sc, s, t, B.pageRng('hidden-tile'));
     const cm = 0.5, nc = Math.floor(sc.tile_m / cm);
     const K = new Float64Array(nc * nc), M = new Float64Array(nc * nc), Vv = new Float64Array(nc * nc);
     for (let j = 0; j < ex.x.length; j++) {
@@ -566,7 +566,7 @@
     if (TR) lines.push(['Terrain map (real site)', `${TR.site.name}: LiDAR terrain ± ${nf(TR.cL.rmseMeasured, 2)} m where measured, ± ${nf(TR.cL.rmse, 2)} m with cloud gaps filled; today's free DEM ± ${nf(TR.cF.rmse, 2)} m`]);
     if (FD) lines.push(['Flood (same site)', `river up ${nf(FD.peak, 1)} m: flood-map match ${nf(FD.iouL, 2)} with the LiDAR terrain vs ${nf(FD.iouF, 2)} with the free DEM (1 = perfect)`]);
     $('u_sum').innerHTML = '<tbody>' + lines.map(([k, v]) => `<tr><th>${app().esc(k)}</th><td>${app().esc(v)}</td></tr>`).join('') + '</tbody>';
-    U.summaryText = lines.map(([k, v]) => `${k}: ${v}`).join('\n') + '\nModel results under stated assumptions (BHU-NETRA simulator).';
+    U.summaryText = lines.map(([k, v]) => `${k}: ${v}`).join('\n') + '\nModel results under stated assumptions (GAGANAKSH).';
   }
 
   // ------------------------------------------------------------ wiring

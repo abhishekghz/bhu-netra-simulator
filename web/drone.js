@@ -1,4 +1,4 @@
-/* BHU-NETRA simulator: Tier-2 drone LiDAR target recognition (ATR).
+/* GAGANAKSH: Tier-2 drone LiDAR target recognition (ATR).
  * A drone LiDAR scans a forest plot with hidden objects. The points are split into ground,
  * tree crowns and things in between; those are grouped into objects, measured, and a trained
  * classifier names each one: vehicle, tent, person or bush.

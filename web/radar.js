@@ -1,4 +1,4 @@
-/* BHU-NETRA simulator: viewing geometry, revisit, and a spaceborne radar (SAR).
+/* GAGANAKSH: viewing geometry, revisit, and a spaceborne radar (SAR).
  * Spherical Earth. Browser: extends window.BHU. Node: require('./radar.js') after core.js.
  *
  * Geometry      slant range, off-nadir angle, incidence angle, ground distance, access width

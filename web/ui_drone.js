@@ -1,4 +1,4 @@
-/* BHU-NETRA simulator: the Drone tab (Tier-2 target recognition). */
+/* GAGANAKSH: the Drone tab (Tier-2 target recognition). */
 {
   const B = window.BHU;
   const app = () => window.BHU_APP;

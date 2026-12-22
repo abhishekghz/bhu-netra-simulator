@@ -3,10 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BHU-NETRA simulator</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<title>GAGANAKSH</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#070f26);--ink:light-dark(#121833,#e6ebf7);--muted:light-dark(#525a74,#a5aec8);
@@ -28,7 +27,7 @@ a{color:inherit}
 .wrap{max-width:1240px;margin:0 auto}
 nav{position:sticky;top:0;z-index:5;background:var(--band);color:#fff}
 nav .wrap{display:flex;gap:2px;overflow-x:auto;padding:0 max(2vw,12px);align-items:center}
-nav .brand{flex:none;font:700 18px "Red Hat Display",sans-serif;margin-right:14px;white-space:nowrap}nav .brand small{font:500 13px "Red Hat Text",sans-serif;color:#9fb0dc;margin-left:4px}
+nav .brand{flex:none;display:flex;align-items:center;gap:8px;font:700 18px "Red Hat Display",sans-serif;letter-spacing:.06em;margin-right:14px;white-space:nowrap}nav .brand img{width:28px;height:28px;border-radius:7px}nav .brand small{font:500 13px "Red Hat Text",sans-serif;color:#9fb0dc;margin-left:4px}
 nav a{flex:none;text-decoration:none;padding:10px 12px;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;color:#b9c4e4;border-bottom:3px solid transparent}
 nav a:hover{color:#fff}
 nav a[aria-current=page]{color:#fff;border-color:#ff4f8b}
@@ -161,17 +160,17 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 </head>
 <body>
 <nav><div class="wrap full">
- <span class="brand">BHU-NETRA <small>simulator</small></span>
+ <span class="brand"><img src="logo.svg" alt="">GAGANAKSH <small>space LiDAR and radar simulator</small></span>
  <a href="#workbench">Workbench</a><a href="#rq1">Constellation</a><a href="#rq2">Accuracy</a><a href="#rq3">Hidden targets</a><a href="#terrain">Terrain</a><a href="#flood">Flood</a><a href="#drone">Drone</a><a href="#usecase">Mission</a><a href="#validation">Validation</a><a href="#about">About</a>
 </div></nav>
 
 <main>
 <section class="band wbsec" data-view="workbench"><div class="wrap full">
- <div class="wbbar"><select id="wb_tpl" aria-label="Examples"></select><button id="wb_open">Open</button><button id="wb_save">Save</button><button id="wb_clear">Clear</button>
+ <div class="wbbar"><select id="wb_tpl" aria-label="Scenarios"></select><button id="wb_open">Open</button><button id="wb_save">Save</button><button id="wb_clear">Clear</button>
   <span class="seg wbzoom" role="group" aria-label="Zoom"><button id="wb_zo" title="Zoom out (Ctrl −)" aria-label="Zoom out">−</button><button id="wb_zr" title="Actual size (Ctrl 0)">100%</button><button id="wb_zi" title="Zoom in (Ctrl +)" aria-label="Zoom in">+</button><button id="wb_zf" title="Fit all blocks">Fit</button></span>
   <button id="wb_sim" class="go" title="Fly the satellites set up on the board">▶ Simulate</button><button id="wb_mat" hidden title="Send this design and its simulation set-up to the MATLAB workspace">Send to MATLAB</button>
   <input type="file" id="wb_file" accept=".json,.tle,.txt,.las,.csv,.xyz,.pts" hidden><span class="muted small">Click a tool to add · drag ● to ● to wire · drop data files on the board · Ctrl + wheel zooms</span></div>
- <div class="wbcmd"><label for="wb_cmd">›</label><input id="wb_cmd" type="text" autocomplete="off" spellcheck="false" placeholder="Command: help · example border · set s.N 48 · run 2 · dist 550 40"></div>
+ <div class="wbcmd"><label for="wb_cmd">›</label><input id="wb_cmd" type="text" autocomplete="off" spellcheck="false" placeholder="Command (type help): scenario border · set s.N 48 · run 2 · dist 550 40"></div>
  <pre id="wb_out" class="wbout" hidden></pre>
  <div class="wb"><aside id="wb_tools" class="wbtools" aria-label="Toolbox"></aside>
   <div id="wb_board" class="wbboard"><div id="wb_canvas"><svg id="wb_wires" aria-hidden="true"></svg></div></div>
@@ -404,14 +403,15 @@ footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
     <li>Weissberger (1982); Swerling (1960)</li>
     <li>Data: Copernicus GLO-30, Meta/WRI canopy height, ESA WorldCover</li>
    </ul>
-   <h3>Offline</h3>
-   <pre>python -m pytest
-node web/check.js</pre>
+   <h3>Developer</h3>
+   <p><strong>Abhishek Gautam</strong><br><span class="muted">Design, models, simulator and desktop application</span></p>
+   <h3>Version</h3>
+   <p>GAGANAKSH 1.0.0 · runs fully offline; no data leaves this computer.</p>
   </div>
  </div>
 </div></section>
 </main>
-<footer class="band"><div class="wrap">BHU-NETRA · AcSIR Societal Programme 2026 · CSIR–CSIO</div></footer>
+<footer class="band"><div class="wrap">GAGANAKSH 1.0.0 · Developed by Abhishek Gautam</div></footer>
 
 <script src="core.js"></script>
 <script src="radar.js"></script><script src="data.js"></script>

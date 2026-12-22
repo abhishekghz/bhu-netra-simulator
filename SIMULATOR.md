@@ -107,7 +107,7 @@ In the browser, the Workbench has three data blocks: **Satellites from TLE**,
 its P_d replaces the radar model in the simulation, and a false-alarm limit
 picks the operating point on its curve). Files can also be dropped on the board.
 The command bar above the board runs the same kind of commands: `help`,
-`example border`, `set s.N 48`, `run 2`, `dist 550 40`, `revisit 24 550 45 26 30`,
+`scenario border`, `set s.N 48`, `run 2`, `dist 550 40`, `revisit 24 550 45 26 30`,
 `need 1 26`, `find 1.14 52`.
 
 ## Updating and hosting the website

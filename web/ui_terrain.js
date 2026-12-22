@@ -1,4 +1,4 @@
-/* BHU-NETRA simulator: the Terrain tab (Module C) and the Flood tab (Module D). */
+/* GAGANAKSH: the Terrain tab (Module C) and the Flood tab (Module D). */
 {
   const B = window.BHU;
   const app = () => window.BHU_APP;

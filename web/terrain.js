@@ -1,4 +1,4 @@
-/* BHU-NETRA Modules C and D: from laser shots to a terrain model (DEM) of a
+/* GAGANAKSH Modules C and D: from laser shots to a terrain model (DEM) of a
  * real site, and from the DEM to a flood map. Mirrors bhunetra/dem.py and
  * bhunetra/flood.py. Works in a browser (adds to window.BHU) and in Node. */
 (function (root) {

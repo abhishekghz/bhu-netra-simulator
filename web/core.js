@@ -1,4 +1,4 @@
-/* BHU-NETRA simulator: computational core for the browser.
+/* GAGANAKSH: computational core for the browser.
  *
  * A line-by-line port of the Python package simulator/bhunetra
  * (hancock.py, orbit.py, regional.py, linkbudget.py, geolocation.py,
